@@ -1,0 +1,6 @@
+﻿services:
+  - type: web
+    name: saiyan-portfolio
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .

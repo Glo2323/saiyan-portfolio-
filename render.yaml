@@ -1,6 +1,6 @@
 ﻿services:
   - type: web
     name: saiyan-portfolio
-    runtime: static
+    runtime: node
     buildCommand: ""
-    staticPublishPath: .
+    startCommand: npm start

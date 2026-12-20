@@ -54,7 +54,7 @@
 
   const PROFILE = {
     name: 'Messie Rutayomba',
-    title: 'Software Developer | Java • DevOps • Problem Solving',
+    title: 'Software Developer | Java â€¢ DevOps â€¢ Problem Solving',
     lead: 'Welcome to my corner of the galaxy.',
     bio: [
       'I am a software developer with a passion for building practical solutions and continuously expanding my technical skills. My journey combines real-world leadership experience with hands-on software development, giving me a unique perspective on both technology and teamwork.',
@@ -72,7 +72,7 @@
     facts: [
       { label: 'Location', value: 'Corinth, Texas' },
       { label: 'Current Path', value: 'Software Application Development' },
-      { label: 'Interests', value: 'Software Engineering • DevOps • System Design • Technology Innovation' },
+      { label: 'Interests', value: 'Software Engineering â€¢ DevOps â€¢ System Design â€¢ Technology Innovation' },
       { label: 'Status', value: 'Exploring the galaxy one project at a time.' },
     ],
     powerLevel: 'OVER 9000',
@@ -85,7 +85,7 @@
   function profilePanelHTML() {
     const bio = PROFILE.bio.map(p => `<p class="profile-summary">${p}</p>`).join('');
     const mission = PROFILE.mission.map(item => `<li>${item}</li>`).join('');
-    const values = PROFILE.values.map(v => `<li><span aria-hidden="true">⚡</span> ${v}</li>`).join('');
+    const values = PROFILE.values.map(v => `<li><span aria-hidden="true">âš¡</span> ${v}</li>`).join('');
     const facts = PROFILE.facts.map(f => `<div><dt>${f.label}</dt><dd>${f.value}</dd></div>`).join('');
     return `
       <article class="profile-card">
@@ -102,7 +102,7 @@
         <dl class="profile-facts">${facts}</dl>
         <div class="profile-actions cta-row">
           <a class="btn profile-btn" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab">
-            <span class="icon" aria-hidden="true">📄</span><span>Resume</span>
+            <span class="icon" aria-hidden="true">ðŸ“„</span><span>Resume</span>
           </a>
           <a class="btn secondary profile-btn" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub in a new tab">
             <span class="icon icon-svg" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38l-.01-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></span><span>GitHub</span>
@@ -126,6 +126,8 @@
 
   const WORLD_W = 4200;
   const WORLD_H = 3000;
+  // Solar system: all portfolio planets orbit a single central sun (heliocentric).
+  const SUN = { x: WORLD_W / 2, y: WORLD_H / 2, r: 118, name: 'Solar Core' };
   const START_POS = { x: WORLD_W / 2, y: WORLD_H - 420 };
 
   // Character configuration (easy to modify/customize later). Avoid hardcoded appearance values elsewhere.
@@ -225,21 +227,45 @@
     return { id, name: p.name, colors: p.colors, dot: p.dot };
   });
 
+  // Heliocentric solar system.
+  // Real laws (scaled for readability):
+  // - Planets orbit the central sun (Kepler 1st law: elliptical orbits, sun at focus).
+  // - Equal areas in equal times (Kepler 2nd law): angular speed varies with distance,
+  //   integrated as dθ/dt = sqrt(mu * a * (1-e^2)) / r^2.
+  // - Inner orbits are faster (Kepler 3rd law): T^2 ∝ a^3 (mu is shared).
+  const SOLAR_MU = 11000000; // gravitational parameter (visual units^3 / s^2), tuned for clear motion
+  const SOLAR_ORBIT = (() => {
+    const inner = 320;
+    const step = 155;
+    // small eccentricities + varied periapsis orientations (realistic, but kept readable)
+    const ecc =    [0.04, 0.07, 0.05, 0.09, 0.06, 0.12];
+    const peri =   [0.4,  1.9,  0.9,  2.8,  1.2,  3.4];
+    return (n) => {
+      const a = inner + n * step; // semi-major axis
+      const e = ecc[n] || 0;
+      const omega = Math.sqrt(SOLAR_MU / (a * a * a)); // mean angular speed (Kepler 3rd)
+      return { a, e, peri: peri[n] || 0, omega };
+    };
+  })();
+  const orbitOf = (n) => SOLAR_ORBIT(n);
+
   const locations = [
     {
       id: 'about',
       title: 'Origin Prime',
       destLabel: 'Origin Prime',
       destSub: 'About Me',
-      icon: '🌎',
+      icon: 'ðŸŒŽ',
       radarCode: 'OP',
-      subtitle: `${PROFILE.title} · Explorer Profile`,
+      subtitle: `${PROFILE.title} Â· Explorer Profile`,
       navLabel: 'Origin Prime',
       mapLabel: 'Origin Prime',
       category: 'About Me',
       kicker: 'Explorer Profile',
-      cx: 1500, cy: 2140, orbitRadius: 110, orbitSpeed: 0.045, angle: 0.8,
-      size: 168, depth: 1.0, rotDuration: 72, floatDelay: 0,
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(0).a, orbitE: orbitOf(0).e, periapsis: orbitOf(0).peri, orbitSpeed: orbitOf(0).omega,
+      angle: 0.8, orbitIndex: 0,
+      size: 132, depth: 1.0, rotDuration: 48, floatDelay: 0,
       content: profilePanelHTML(),
     },
     {
@@ -247,14 +273,16 @@
       title: 'Tech Nexus',
       destLabel: 'Tech Nexus',
       destSub: 'Skills',
-      icon: '🛠',
+      icon: 'ðŸ› ',
       radarCode: 'TN',
       subtitle: 'Capabilities and tools',
       navLabel: 'Tech Nexus',
       mapLabel: 'Tech Nexus',
       category: 'Skills',
-      kicker: 'Tech Nexus · Capability Scan',
-      cx: 2720, cy: 1760, orbitRadius: 150, orbitSpeed: 0.032, angle: 2.1,
+      kicker: 'Tech Nexus Â· Capability Scan',
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(1).a, orbitE: orbitOf(1).e, periapsis: orbitOf(1).peri, orbitSpeed: orbitOf(1).omega,
+      angle: 2.1, orbitIndex: 1,
       size: 142, depth: 0.92, rotDuration: 58, floatDelay: 0.3,
       content: `
         <p>Every project, challenge, and learning experience has contributed to the skills I continue to build as a developer.</p>
@@ -264,53 +292,53 @@
           <section class="skill-group">
             <h3>Software Development</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">⚙️</span>Java</li>
-              <li><span aria-hidden="true">⚙️</span>Object-Oriented Programming (OOP)</li>
-              <li><span aria-hidden="true">⚙️</span>API Design</li>
-              <li><span aria-hidden="true">⚙️</span>Code Review</li>
-              <li><span aria-hidden="true">⚙️</span>Unit Testing</li>
-              <li><span aria-hidden="true">⚙️</span>Agile Methodology</li>
+              <li><span aria-hidden="true">âš™ï¸</span>Java</li>
+              <li><span aria-hidden="true">âš™ï¸</span>Object-Oriented Programming (OOP)</li>
+              <li><span aria-hidden="true">âš™ï¸</span>API Design</li>
+              <li><span aria-hidden="true">âš™ï¸</span>Code Review</li>
+              <li><span aria-hidden="true">âš™ï¸</span>Unit Testing</li>
+              <li><span aria-hidden="true">âš™ï¸</span>Agile Methodology</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Data &amp; Reporting</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">📊</span>Power BI</li>
-              <li><span aria-hidden="true">📊</span>Tableau</li>
-              <li><span aria-hidden="true">📊</span>Microsoft Excel</li>
-              <li><span aria-hidden="true">📊</span>Data Reporting</li>
-              <li><span aria-hidden="true">📊</span>Data Management</li>
+              <li><span aria-hidden="true">ðŸ“Š</span>Power BI</li>
+              <li><span aria-hidden="true">ðŸ“Š</span>Tableau</li>
+              <li><span aria-hidden="true">ðŸ“Š</span>Microsoft Excel</li>
+              <li><span aria-hidden="true">ðŸ“Š</span>Data Reporting</li>
+              <li><span aria-hidden="true">ðŸ“Š</span>Data Management</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Technical Foundations</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">🔹</span>Problem Solving</li>
-              <li><span aria-hidden="true">🔹</span>Software Design</li>
-              <li><span aria-hidden="true">🔹</span>System Analysis</li>
-              <li><span aria-hidden="true">🔹</span>Workflow Optimization</li>
-              <li><span aria-hidden="true">🔹</span>Technical Documentation</li>
+              <li><span aria-hidden="true">ðŸ”¹</span>Problem Solving</li>
+              <li><span aria-hidden="true">ðŸ”¹</span>Software Design</li>
+              <li><span aria-hidden="true">ðŸ”¹</span>System Analysis</li>
+              <li><span aria-hidden="true">ðŸ”¹</span>Workflow Optimization</li>
+              <li><span aria-hidden="true">ðŸ”¹</span>Technical Documentation</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Professional Skills</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">⭐</span>Leadership</li>
-              <li><span aria-hidden="true">⭐</span>Team Collaboration</li>
-              <li><span aria-hidden="true">⭐</span>Time Management</li>
-              <li><span aria-hidden="true">⭐</span>Communication Strategy</li>
-              <li><span aria-hidden="true">⭐</span>Customer Service</li>
+              <li><span aria-hidden="true">â­</span>Leadership</li>
+              <li><span aria-hidden="true">â­</span>Team Collaboration</li>
+              <li><span aria-hidden="true">â­</span>Time Management</li>
+              <li><span aria-hidden="true">â­</span>Communication Strategy</li>
+              <li><span aria-hidden="true">â­</span>Customer Service</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Languages</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">🌎</span>English</li>
-              <li><span aria-hidden="true">🌎</span>Kinyarwanda</li>
+              <li><span aria-hidden="true">ðŸŒŽ</span>English</li>
+              <li><span aria-hidden="true">ðŸŒŽ</span>Kinyarwanda</li>
             </ul>
           </section>
         </div>
@@ -321,11 +349,11 @@
           <p class="skill-training-path">Software Application Development</p>
           <p class="skill-training-kicker">Current areas of growth</p>
           <ul class="skill-grid skill-grid-growth">
-            <li><span aria-hidden="true">🚀</span>Advanced Java Development</li>
-            <li><span aria-hidden="true">🚀</span>DevOps Practices</li>
-            <li><span aria-hidden="true">🚀</span>Cloud Technologies</li>
-            <li><span aria-hidden="true">🚀</span>Software Engineering Principles</li>
-            <li><span aria-hidden="true">🚀</span>Building Real-World Applications</li>
+            <li><span aria-hidden="true">ðŸš€</span>Advanced Java Development</li>
+            <li><span aria-hidden="true">ðŸš€</span>DevOps Practices</li>
+            <li><span aria-hidden="true">ðŸš€</span>Cloud Technologies</li>
+            <li><span aria-hidden="true">ðŸš€</span>Software Engineering Principles</li>
+            <li><span aria-hidden="true">ðŸš€</span>Building Real-World Applications</li>
           </ul>
         </div>
 
@@ -337,14 +365,16 @@
       title: 'Innovation Prime',
       destLabel: 'Innovation Prime',
       destSub: 'Projects',
-      icon: '🚀',
+      icon: 'ðŸš€',
       radarCode: 'IP',
       subtitle: 'Project Archive',
       navLabel: 'Innovation Prime',
       mapLabel: 'Innovation Prime',
       category: 'Projects',
       kicker: 'Project Archive',
-      cx: 1120, cy: 1320, orbitRadius: 130, orbitSpeed: 0.038, angle: 4.0,
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(2).a, orbitE: orbitOf(2).e, periapsis: orbitOf(2).peri, orbitSpeed: orbitOf(2).omega,
+      angle: 4.0, orbitIndex: 2,
       size: 228, depth: 1.02, rotDuration: 84, floatDelay: 0.6,
       content: `
         <section class="innovation-prime" aria-label="Innovation Prime project archive">
@@ -353,13 +383,13 @@
             <p>This planet serves as the central hub for the software solutions, technical challenges, and engineering projects I have built throughout my development journey.</p>
             <p>Every project represents an opportunity to solve problems, strengthen technical skills, and transform ideas into working solutions.</p>
             <p>Explore the facilities below to discover the technologies, systems, and applications I have created.</p>
-            <blockquote class="ip-quote">“Code is more than syntax. It is the process of transforming ideas into solutions.”</blockquote>
+            <blockquote class="ip-quote">â€œCode is more than syntax. It is the process of transforming ideas into solutions.â€</blockquote>
           </header>
 
           <div class="ip-city" role="list" aria-label="Project facilities">
             <article class="facility operational" data-facility="ledger-city" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-ledger-city">
-                <span class="facility-icon" aria-hidden="true">🏙</span>
+                <span class="facility-icon" aria-hidden="true">ðŸ™</span>
                 <span class="facility-heading">
                   <span class="facility-name">LEDGER CITY</span>
                   <span class="facility-project">Financial Ledger Management System</span>
@@ -415,7 +445,7 @@
 
             <article class="facility operational" data-facility="transfer-station" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-transfer-station">
-                <span class="facility-icon" aria-hidden="true">🛰</span>
+                <span class="facility-icon" aria-hidden="true">ðŸ›°</span>
                 <span class="facility-heading">
                   <span class="facility-name">TRANSFER STATION</span>
                   <span class="facility-project">Quick &amp; Easy File Transfer System</span>
@@ -466,7 +496,7 @@
               <div class="future-grid">
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">☁️</span>
+                    <span class="facility-icon" aria-hidden="true">â˜ï¸</span>
                     <span class="facility-heading">
                       <span class="facility-name">CLOUD STATION</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -478,7 +508,7 @@
 
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🛰</span>
+                    <span class="facility-icon" aria-hidden="true">ðŸ›°</span>
                     <span class="facility-heading">
                       <span class="facility-name">DEVOPS OUTPOST</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -490,7 +520,7 @@
 
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🤖</span>
+                    <span class="facility-icon" aria-hidden="true">ðŸ¤–</span>
                     <span class="facility-heading">
                       <span class="facility-name">AUTOMATION LAB</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -509,20 +539,22 @@
       title: 'Training Grounds',
       destLabel: 'Training Grounds',
       destSub: 'Learning Journey',
-      icon: '📈',
+      icon: 'ðŸ“ˆ',
       radarCode: 'TG',
       subtitle: 'Growth and exploration',
       navLabel: 'Training Grounds',
       mapLabel: 'Training Grounds',
       category: 'Learning Journey',
-      kicker: 'Training Grounds · Growth Log',
-      cx: 3050, cy: 940, orbitRadius: 100, orbitSpeed: 0.05, angle: 5.2,
-      size: 132, depth: 0.88, rotDuration: 52, floatDelay: 0.9,
+      kicker: 'Training Grounds Â· Growth Log',
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(3).a, orbitE: orbitOf(3).e, periapsis: orbitOf(3).peri, orbitSpeed: orbitOf(3).omega,
+      angle: 5.2, orbitIndex: 3,
+      size: 138, depth: 0.93, rotDuration: 52, floatDelay: 0.9,
       content: `
         <div class="timeline">
           <div class="timeline-item">
-            <strong>Year Up United — Certificate, Software Application Development</strong>
-            <span class="timeline-meta">Dallas, TX · Sep 2026 – July 2027</span>
+            <strong>Year Up United â€” Certificate, Software Application Development</strong>
+            <span class="timeline-meta">Dallas, TX Â· Sep 2026 â€“ July 2027</span>
             <p>Intensive career development program focused on professional skills, technical training, and corporate internship experience.</p>
           </div>
         </div>
@@ -534,21 +566,23 @@
       title: 'Leadership Core',
       destLabel: 'Leadership Core',
       destSub: 'Leadership Experience',
-      icon: '👑',
+      icon: 'ðŸ‘‘',
       radarCode: 'LC',
       subtitle: 'Leadership experience',
       navLabel: 'Leadership Core',
       mapLabel: 'Leadership Core',
       category: 'Leadership Experience',
-      kicker: 'Leadership Core · Command Log',
-      cx: 3400, cy: 2350, orbitRadius: 120, orbitSpeed: 0.034, angle: 3.0,
+      kicker: 'Leadership Core Â· Command Log',
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(4).a, orbitE: orbitOf(4).e, periapsis: orbitOf(4).peri, orbitSpeed: orbitOf(4).omega,
+      angle: 3.0, orbitIndex: 4,
       size: 146, depth: 0.9, rotDuration: 64, floatDelay: 1.0,
       content: `
         <p>Leadership experience forged in high-volume, fast-paced service environments.</p>
         <div class="timeline">
           <div class="timeline-item">
-            <strong>AMC Highland Village 12 — Manager</strong>
-            <span class="timeline-meta">Highland Village, TX · Dec. 2023 – Oct. 2023</span>
+            <strong>AMC Highland Village 12 â€” Manager</strong>
+            <span class="timeline-meta">Highland Village, TX Â· Dec. 2023 â€“ Oct. 2023</span>
             <ul>
               <li>Delivered service to over 20,000 guests per month, driving throughput and coverage across shifts and venue areas.</li>
               <li>Coordinated shift operations across 120 staff per month and earned promotion into broader operational scope and staff leadership.</li>
@@ -556,8 +590,8 @@
             </ul>
           </div>
           <div class="timeline-item">
-            <strong>Take 5 Carwash — Team Lead</strong>
-            <span class="timeline-meta">McKinney, TX · Aug. 2021 – Aug. 2023</span>
+            <strong>Take 5 Carwash â€” Team Lead</strong>
+            <span class="timeline-meta">McKinney, TX Â· Aug. 2021 â€“ Aug. 2023</span>
             <ul>
               <li>Led 20 staff members per month across shift operations and core team workflows.</li>
               <li>Improved task organization and output quality for project delivery at a high-volume automotive services site.</li>
@@ -565,8 +599,8 @@
             </ul>
           </div>
           <div class="timeline-item">
-            <strong>Kroger — Front End Attendant</strong>
-            <span class="timeline-meta">McKinney, TX · June 2021 – Aug. 2021</span>
+            <strong>Kroger â€” Front End Attendant</strong>
+            <span class="timeline-meta">McKinney, TX Â· June 2021 â€“ Aug. 2021</span>
             <ul>
               <li>Supported front-end customer service across 4,000 transactions per month.</li>
               <li>Processed over 3,000 transactions per month with faster throughput and improved service speed.</li>
@@ -581,26 +615,28 @@
       title: 'Career Mission',
       destLabel: 'Career Mission',
       destSub: 'Career Goals',
-      icon: '🎯',
+      icon: 'ðŸŽ¯',
       radarCode: 'CM',
       subtitle: 'Career goals',
       navLabel: 'Career Mission',
       mapLabel: 'Career Mission',
       category: 'Career Goals',
-      kicker: 'Career Mission · Flight Plan',
-      cx: 2080, cy: 480, orbitRadius: 140, orbitSpeed: 0.028, angle: 1.4,
+      kicker: 'Career Mission Â· Flight Plan',
+      cx: SUN.x, cy: SUN.y,
+      orbitA: orbitOf(5).a, orbitE: orbitOf(5).e, periapsis: orbitOf(5).peri, orbitSpeed: orbitOf(5).omega,
+      angle: 1.4, orbitIndex: 5,
       size: 150, depth: 0.95, rotDuration: 66, floatDelay: 1.2,
       content: `
         <p>Career Mission is charting the next phase: growing as a software developer with a focus on Java, DevOps, and creative problem solving.</p>
         <div class="card-grid">
           <div class="card"><h3>Target Role</h3><p>Software Developer with a DevOps mindset and a focus on reliable delivery.</p></div>
           <div class="card"><h3>Focus Areas</h3><p>Java, API design, unit testing, code review, agile delivery, and operational excellence.</p></div>
-          <div class="card"><h3>Next Milestone</h3><p>Year Up United — Software Application Development (Sep 2026 – July 2027).</p></div>
+          <div class="card"><h3>Next Milestone</h3><p>Year Up United â€” Software Application Development (Sep 2026 â€“ July 2027).</p></div>
         </div>
         <p>Open to teams where software engineering and operations intersect. Connect through LinkedIn or explore the repository network.</p>
         <div class="cta-row">
-          <a class="btn" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer">Professional Network Profile ↗</a>
-          <a class="btn secondary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer">GitHub Repository Network ↗</a>
+          <a class="btn" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer">Professional Network Profile â†—</a>
+          <a class="btn secondary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer">GitHub Repository Network â†—</a>
         </div>
       `,
     },
@@ -621,7 +657,7 @@
     cameraZoom: 1,
     focusZoom: 1.12,
     baseZoom: 1,
-    introCam: null, // { start, dur, fromZoom, toZoom, fromX, fromY } — opening approach to Origin Prime
+    introCam: null, // { start, dur, fromZoom, toZoom, fromX, fromY } â€” opening approach to Origin Prime
     introOffsetX: 0,
     introOffsetY: 0,
     particles: [],
@@ -635,6 +671,8 @@
     view: { x: START_POS.x, y: START_POS.y, zoom: 1 },
     viewTarget: { x: START_POS.x, y: START_POS.y, zoom: 1 },
     viewVel: { x: 0, y: 0, zoom: 0 },
+    galaxyDrag: null,
+    galaxyFree: false,
     overviewTargetId: null,
     targetLocationId: null, // scouter-locked destination (highlight + route line)
     missionStatus: 'Exploring Galaxy',
@@ -944,15 +982,22 @@
         // keep target tracking character during zoom-in for smooth re-centering
         state.viewTarget.x = state.char.x;
         state.viewTarget.y = state.char.y;
-      } else if (state.mode === 'galaxy') {
+      } else if (state.mode === 'galaxy' && !state.galaxyFree && !state.galaxyDrag) {
         const ov = getOverviewView();
         state.viewTarget.x = ov.x;
         state.viewTarget.y = ov.y;
         state.viewTarget.zoom = ov.zoom;
       }
-      state.view.x = approach(state.view.x, state.viewTarget.x, dt, 0.22);
-      state.view.y = approach(state.view.y, state.viewTarget.y, dt, 0.22);
-      state.view.zoom = approach(state.view.zoom, state.viewTarget.zoom, dt, 0.22);
+      if (state.mode === 'galaxy' && state.galaxyDrag) {
+        // direct control while dragging for responsive "slide around"
+        state.view.x = state.viewTarget.x;
+        state.view.y = state.viewTarget.y;
+        state.view.zoom = state.viewTarget.zoom;
+      } else {
+        state.view.x = approach(state.view.x, state.viewTarget.x, dt, 0.22);
+        state.view.y = approach(state.view.y, state.viewTarget.y, dt, 0.22);
+        state.view.zoom = approach(state.view.zoom, state.viewTarget.zoom, dt, 0.22);
+      }
 
       state.camera.x = state.view.x;
       state.camera.y = state.view.y;
@@ -985,23 +1030,34 @@
   }
 
   function getOverviewView() {
-    const vw = viewport.clientWidth;
-    const vh = viewport.clientHeight;
-    const baseScale = getBaseScale();
-    const pad = 0.92;
-    const fitZoom = Math.min(vw / (WORLD_W * baseScale), vh / (WORLD_H * baseScale)) * pad;
-    return { x: WORLD_W / 2, y: WORLD_H / 2, zoom: Math.max(0.08, fitZoom) };
+    const pad = 280;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    // Frame the full heliocentric system (sun + every orbital path).
+    const points = [
+      { x: SUN.x - SUN.r * 2.4, y: SUN.y - SUN.r * 2.4 },
+      { x: SUN.x + SUN.r * 2.4, y: SUN.y + SUN.r * 2.4 }
+    ];
+    for (const loc of locations) {
+      const a = loc.orbitA || loc.orbitRadius || 0;
+      const e = loc.orbitE || 0;
+      // Conservative extents: max distance from sun is a*(1+e), covers rotated ellipses too.
+      const rMax = a * (1 + e);
+      points.push({ x: SUN.x - rMax, y: SUN.y - rMax }, { x: SUN.x + rMax, y: SUN.y + rMax });
+      points.push({ x: loc.x, y: loc.y });
+    }
+    for (const p of points) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    const boxW = Math.max(1, maxX - minX);
+    const boxH = Math.max(1, maxY - minY);
+    const fit = fitCameraZoom(boxW, boxH, 0.96);
+    const z = clamp(fit, 0.2, 1.05);
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, zoom: z };
   }
-
-  function isGalaxyView() {
-    return state.mode === 'galaxy' || state.mode === 'transition';
-  }
-
-  function approach(current, target, dt, smoothTime) {
-    const t = 1 - Math.exp(-dt / Math.max(0.0001, smoothTime));
-    return current + (target - current) * t;
-  }
-
   function isGalaxyUIVisible() {
     return state.mode === 'galaxy' || (state.mode === 'transition' && state.transitionTo === 'galaxy');
   }
@@ -1069,12 +1125,40 @@
     }
   }
 
+  function clampGalaxyView(v) {
+    const baseScale = getBaseScale();
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const margin = 140;
+    const minZoom = clamp(fitCameraZoom(WORLD_W + margin * 2, WORLD_H + margin * 2, 1), 0.12, 1.05);
+    const maxZoom = 1.8;
+    const zoom = clamp(v.zoom, minZoom, maxZoom);
+    const halfW = (vw / 2) / (baseScale * zoom);
+    const halfH = (vh / 2) / (baseScale * zoom);
+    const minX = -margin + halfW;
+    const maxX = WORLD_W + margin - halfW;
+    const minY = -margin + halfH;
+    const maxY = WORLD_H + margin - halfH;
+    return {
+      x: minX <= maxX ? clamp(v.x, minX, maxX) : WORLD_W / 2,
+      y: minY <= maxY ? clamp(v.y, minY, maxY) : WORLD_H / 2,
+      zoom,
+    };
+  }
+
+  function resetGalaxyView() {
+    state.galaxyFree = false;
+    state.viewTarget = getOverviewView();
+  }
+
   function enterGalaxyMode() {
     if (state.mode === 'galaxy' || state.mode === 'transition') return;
     if (state.traveling || state.arrival) return;
     closePanelImmediate();
     state.overviewTargetId = null;
     state.pendingTravel = null;
+    state.galaxyFree = false;
+    state.galaxyDrag = null;
     if (galaxyTooltip) { galaxyTooltip.classList.remove('visible'); galaxyTooltip.setAttribute('aria-hidden', 'true'); }
     // Pause gracefully: keep orbiting planets/rotations/glows, stop character travel sequences by not entering during them
     state.view = { x: state.camera.x, y: state.camera.y, zoom: state.cameraZoom || 1 };
@@ -1087,6 +1171,8 @@
   function exitGalaxyMode(targetId, startTravel) {
     if (state.mode !== 'galaxy') return;
     if (galaxyTooltip) { galaxyTooltip.classList.remove('visible'); galaxyTooltip.setAttribute('aria-hidden', 'true'); }
+    state.galaxyDrag = null;
+    state.galaxyFree = false;
     state.overviewTargetId = targetId || null;
     state.pendingTravel = startTravel && targetId ? targetId : null;
     // Smoothly zoom back toward character focus before resuming exploration/travel
@@ -1155,9 +1241,18 @@
     return { x: 0, y: -(loc.size * 0.5 + 60) };
   }
 
+  function orbitDistance(loc) {
+    // Ellipse around the sun (focus at cx,cy) with periapsis at angle = peri.
+    const a = loc.orbitA || loc.orbitRadius;
+    const e = loc.orbitE || 0;
+    return (a * (1 - e * e)) / (1 + e * Math.cos(loc.angle - (loc.periapsis || 0)));
+  }
+
   function updatePlanetPosition(loc) {
-    loc.x = loc.cx + Math.cos(loc.angle) * loc.orbitRadius;
-    loc.y = loc.cy + Math.sin(loc.angle) * loc.orbitRadius;
+    const r = orbitDistance(loc);
+    loc.r = r;
+    loc.x = loc.cx + Math.cos(loc.angle) * r;
+    loc.y = loc.cy + Math.sin(loc.angle) * r;
     if (loc.el) {
       loc.el.style.left = loc.x + 'px';
       loc.el.style.top = loc.y + 'px';
@@ -1165,9 +1260,18 @@
   }
 
   function updateOrbits(dt) {
+    const freeze = prefersReducedMotion();
     for (const loc of locations) {
-      if (!loc.paused) {
-        loc.angle += loc.orbitSpeed * dt;
+      if (!loc.paused && !freeze) {
+        // Kepler's 2nd law (equal areas in equal time): dθ/dt = h / r^2, h = sqrt(mu * a * (1-e^2))
+        const a = loc.orbitA || loc.orbitRadius;
+        const e = loc.orbitE || 0;
+        const mu = SOLAR_MU;
+        const h = Math.sqrt(mu * a * Math.max(0.0001, (1 - e * e)));
+        const r = Math.max(60, orbitDistance(loc));
+        const omega = h / (r * r);
+        loc._omegaNow = omega;
+        loc.angle += omega * dt;
         if (loc.angle > Math.PI * 2 || loc.angle < -Math.PI * 2) {
           loc.angle %= Math.PI * 2;
         }
@@ -1752,7 +1856,7 @@
     if (state.mode !== 'galaxy' || !location) return;
     state.overviewTargetId = location.id;
     state.targetLocationId = location.id;
-    setMissionStatus(`Target Locked · ${location.destLabel || location.navLabel}`, 'locked');
+    setMissionStatus(`Target Locked Â· ${location.destLabel || location.navLabel}`, 'locked');
     if (location.el) {
       location.el.classList.remove('selecting');
       void location.el.offsetWidth;
@@ -1797,7 +1901,7 @@
       void location.el.offsetWidth;
       location.el.classList.add('selecting');
     }
-    setMissionStatus(`Target Locked · ${location.destLabel || location.navLabel}`, 'locked');
+    setMissionStatus(`Target Locked Â· ${location.destLabel || location.navLabel}`, 'locked');
 
     // Brief lock confirmation beat, then the existing cinematic charge/launch/hyperspace sequence.
     state._targetLockTimer = window.setTimeout(() => {
@@ -1907,7 +2011,7 @@
     // arrival: confident expression and landing settle pose
     state.expression = 'confident';
     state.arrivalPoseUntil = now + 1400;
-    setMissionStatus(`Arriving · ${travel.location.destLabel || travel.location.navLabel}`, 'arriving');
+    setMissionStatus(`Arriving Â· ${travel.location.destLabel || travel.location.navLabel}`, 'arriving');
 
     const formId = state.selectedFormId || 'base';
     const firstVisit = !state.visited.has(travel.location.id);
@@ -2104,7 +2208,7 @@
 
   function getCurrentOrbitLabel() {
     if (state.travel && state.travel.location) {
-      return `In Transit → ${state.travel.location.navLabel || state.travel.location.title}`;
+      return `In Transit â†’ ${state.travel.location.navLabel || state.travel.location.title}`;
     }
     if (state.currentLocationId) {
       const loc = getLocation(state.currentLocationId);
@@ -2245,6 +2349,29 @@
       return { x: cx + dx * k, y: cy + dy * k };
     };
 
+    // solar orbit guides + sun marker (heliocentric radar)
+    c.save();
+    c.strokeStyle = 'rgba(255, 196, 110, 0.10)';
+    c.lineWidth = 0.8;
+    for (const loc of locations) {
+      const or = (loc.orbitA || loc.orbitRadius || 0) * scale;
+      if (or > 2 && or < R * 2.2) {
+        c.beginPath();
+        c.arc(cx + (SUN.x - origin.x) * scale, cy + (SUN.y - origin.y) * scale, or, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+    c.restore();
+    const sunPos = clampToRadar(cx + (SUN.x - origin.x) * scale, cy + (SUN.y - origin.y) * scale);
+    const sunGlow = c.createRadialGradient(sunPos.x, sunPos.y, 0, sunPos.x, sunPos.y, 8);
+    sunGlow.addColorStop(0, 'rgba(255,245,200,0.95)');
+    sunGlow.addColorStop(0.45, 'rgba(255,170,60,0.8)');
+    sunGlow.addColorStop(1, 'rgba(255,120,30,0)');
+    c.fillStyle = sunGlow;
+    c.beginPath(); c.arc(sunPos.x, sunPos.y, 8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffe08a';
+    c.beginPath(); c.arc(sunPos.x, sunPos.y, 2.6, 0, Math.PI * 2); c.fill();
+
     const drawCode = (x, y, text, color) => {
       c.font = '600 7.5px Orbitron, Inter, sans-serif';
       c.fillStyle = color;
@@ -2331,8 +2458,8 @@
     const fitText = (text) => {
       if (c.measureText(text).width <= maxTextW) return text;
       let out = text;
-      while (out.length > 3 && c.measureText(out + '…').width > maxTextW) out = out.slice(0, -1);
-      return out + '…';
+      while (out.length > 3 && c.measureText(out + 'â€¦').width > maxTextW) out = out.slice(0, -1);
+      return out + 'â€¦';
     };
     if (target) {
       const dist = Math.round(Math.hypot(target.x - origin.x, target.y - origin.y));
@@ -2390,7 +2517,7 @@
       const isCurrent = status.key === 'current';
       const isTarget = id === highlightId;
       btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
-      btn.setAttribute('aria-label', `${loc.destLabel || loc.navLabel} — ${loc.destSub || loc.category || 'Destination'} (${status.label})`);
+      btn.setAttribute('aria-label', `${loc.destLabel || loc.navLabel} â€” ${loc.destSub || loc.category || 'Destination'} (${status.label})`);
       btn.dataset.status = status.key;
       const item = btn.closest('.nav-item');
       if (item) {
@@ -2439,7 +2566,7 @@
     if (!galaxyTooltip || state.mode !== 'galaxy') return;
     const status = destinationStatus(loc);
     const locked = state.targetLocationId === loc.id || state.overviewTargetId === loc.id;
-    galaxyTooltip.innerHTML = `<strong>${loc.title}</strong><span>${loc.destSub || loc.subtitle || loc.category || loc.kicker || 'Planet'}</span><span class="status ${status.key} ${locked ? 'locked' : ''}">${status.label}${locked ? ' · Locked' : ''}</span>`;
+    galaxyTooltip.innerHTML = `<strong>${loc.title}</strong><span>${loc.destSub || loc.subtitle || loc.category || loc.kicker || 'Planet'}</span><span class="status ${status.key} ${locked ? 'locked' : ''}">${status.label}${locked ? ' Â· Locked' : ''}</span>`;
     galaxyTooltip.classList.add('visible');
     galaxyTooltip.setAttribute('aria-hidden', 'false');
     if (evt) moveGalaxyTooltip(evt);
@@ -2531,7 +2658,7 @@
       navBtn.type = 'button';
       navBtn.dataset.locId = loc.id;
       navBtn.innerHTML = `
-        <span class="dest-icon" aria-hidden="true">${loc.icon || '🪐'}</span>
+        <span class="dest-icon" aria-hidden="true">${loc.icon || 'ðŸª'}</span>
         <span class="dest-copy">
           <span class="dest-name">${loc.destLabel || loc.navLabel || loc.title}</span>
           <span class="dest-sub">${loc.destSub || loc.category || 'Destination'}</span>
@@ -2549,26 +2676,58 @@
 
   function drawWorldLines() {
     worldLines.setAttribute('viewBox', `0 0 ${WORLD_W} ${WORLD_H}`);
-    // Galaxy overview visuals: subtle grid, constellation lines, orbit paths, and route indicator
+    // Galaxy overview visuals: subtle grid, constellation hints, heliocentric orbits, route indicator, and the sun.
     const grid = [];
     const step = 420;
     for (let x = 0; x <= WORLD_W; x += step) grid.push(`<line class="galaxy-grid" x1="${x}" y1="0" x2="${x}" y2="${WORLD_H}"></line>`);
     for (let y = 0; y <= WORLD_H; y += step) grid.push(`<line class="galaxy-grid" x1="0" y1="${y}" x2="${WORLD_W}" y2="${y}"></line>`);
-    const links = [
-      ['about', 'skills'], ['skills', 'learning'], ['projects', 'about'], ['projects', 'contact'], ['contact', 'learning'], ['about', 'contact']
-    ];
-    const constLines = links.map(([a, b]) => {
-      const la = getLocation(a), lb = getLocation(b);
-      if (!la || !lb) return '';
-      return `<line class="constellation-line" x1="${la.cx}" y1="${la.cy}" x2="${lb.cx}" y2="${lb.cy}"></line>`;
+    // No fixed constellation lines: a real solar system is defined by orbits around the sun.
+    const constLines = '';
+    // Draw true orbital paths (ellipses, sun at a focus) so motion reads as "real" orbits.
+    const orbitRings = locations.map(loc => {
+      const a = loc.orbitA || loc.orbitRadius;
+      const e = loc.orbitE || 0;
+      const b = a * Math.sqrt(Math.max(0, 1 - e * e));
+      const focusOffset = a * e; // sun sits at one focus
+      const rot = ((loc.periapsis || 0) * 180 / Math.PI).toFixed(2);
+      const cx = (SUN.x - focusOffset).toFixed(2);
+      const cy = SUN.y.toFixed(2);
+      return `<ellipse class="orbit-path" data-id="${loc.id}" cx="${cx}" cy="${cy}" rx="${a.toFixed(2)}" ry="${b.toFixed(2)}" transform="rotate(${rot} ${SUN.x.toFixed(2)} ${SUN.y.toFixed(2)})"></ellipse>`;
     }).join('');
     worldLines.innerHTML = `
+      <defs>
+        <radialGradient id="sunCoreGrad" cx="35%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#fffbe6" />
+          <stop offset="35%" stop-color="#ffd36a" />
+          <stop offset="70%" stop-color="#ff9a2a" />
+          <stop offset="100%" stop-color="#e24a10" />
+        </radialGradient>
+        <radialGradient id="sunGlowGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(255,210,120,0.55)" />
+          <stop offset="55%" stop-color="rgba(255,140,40,0.18)" />
+          <stop offset="100%" stop-color="rgba(255,120,30,0)" />
+        </radialGradient>
+        <filter id="sunGlowFilter" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="10" result="blur" />
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
       <g class="galaxy-layer" aria-hidden="true">
-        <circle class="galaxy-center-glow" cx="${WORLD_W / 2}" cy="${WORLD_H / 2}" r="620"></circle>
+        <circle class="galaxy-center-glow" cx="${SUN.x}" cy="${SUN.y}" r="980"></circle>
         ${grid.join('')}
         ${constLines}
       </g>
-      ${locations.map(loc => `<circle class="orbit-path" data-id="${loc.id}" cx="${loc.cx}" cy="${loc.cy}" r="${loc.orbitRadius}"></circle>`).join('')}
+      <g class="solar-system" aria-hidden="true">
+        <circle class="sun-corona sun-corona-c" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 3.2}"></circle>
+        <circle class="sun-corona sun-corona-b" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 2.2}"></circle>
+        <circle class="sun-corona sun-corona-a" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 1.55}" fill="url(#sunGlowGrad)"></circle>
+        ${orbitRings}
+        <g class="sun-body" filter="url(#sunGlowFilter)">
+          <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r}" fill="url(#sunCoreGrad)"></circle>
+          <circle cx="${SUN.x - SUN.r * 0.22}" cy="${SUN.y - SUN.r * 0.24}" r="${SUN.r * 0.28}" fill="rgba(255,255,235,0.35)"></circle>
+        </g>
+        <text class="sun-label" x="${SUN.x}" y="${SUN.y + SUN.r + 28}" text-anchor="middle">SOLAR CORE</text>
+      </g>
       <line id="routeLine" class="route-line" x1="0" y1="0" x2="0" y2="0"></line>
     `;
     locations.forEach(loc => {
@@ -2595,11 +2754,11 @@
     const linkedinIcon = `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 0 1 .016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z"/></svg>`;
 
     commandActions.innerHTML = `
-      <li><a id="quickResume" class="command-action external" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab"><span class="cmd-icon" aria-hidden="true">📄</span><span class="cmd-copy"><span class="cmd-label">Resume</span><small class="cmd-sub">Mission Dossier</small></span></a></li>
+      <li><a id="quickResume" class="command-action external" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab"><span class="cmd-icon" aria-hidden="true">ðŸ“„</span><span class="cmd-copy"><span class="cmd-label">Resume</span><small class="cmd-sub">Mission Dossier</small></span></a></li>
       <li><a id="quickGithub" class="command-action external github-link" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub Repository Network in a new tab"><span class="cmd-icon icon-svg" aria-hidden="true">${githubIcon}</span><span class="cmd-copy"><span class="cmd-label">GitHub</span><small class="cmd-sub">Repository Network</small></span></a></li>
       <li><a id="quickLinkedin" class="command-action external linkedin-link" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer" aria-label="Open Professional Network Profile in a new tab"><span class="cmd-icon icon-svg" aria-hidden="true">${linkedinIcon}</span><span class="cmd-copy"><span class="cmd-label">LinkedIn</span><small class="cmd-sub">Network</small></span></a></li>
-      <li><button type="button" id="quickTransform" class="command-action" data-action="transformations"><span class="cmd-icon" aria-hidden="true">⚡</span><span class="cmd-copy"><span class="cmd-label">Transformations</span><small class="cmd-sub">Saiyan Forms</small></span></button></li>
-      <li><button type="button" id="quickGalaxy" class="command-action" data-action="galaxy" aria-pressed="false"><span class="cmd-icon" aria-hidden="true">🗺</span><span class="cmd-copy"><span class="cmd-label">Galaxy Overview</span><small class="cmd-sub">Strategic Map</small></span></button></li>
+      <li><button type="button" id="quickTransform" class="command-action" data-action="transformations"><span class="cmd-icon" aria-hidden="true">âš¡</span><span class="cmd-copy"><span class="cmd-label">Transformations</span><small class="cmd-sub">Saiyan Forms</small></span></button></li>
+      <li><button type="button" id="quickGalaxy" class="command-action" data-action="galaxy" aria-pressed="false"><span class="cmd-icon" aria-hidden="true">ðŸ—º</span><span class="cmd-copy"><span class="cmd-label">Galaxy Overview</span><small class="cmd-sub">Strategic Map</small></span></button></li>
     `;
 
     commandActions.querySelectorAll('[data-action]').forEach(el => {
@@ -2692,7 +2851,7 @@
     });
   }
 
-  // Phase 20 — adventure start: scouter boot sequence + first-time exploration guide
+  // Phase 20 â€” adventure start: scouter boot sequence + first-time exploration guide
   const BRIEF_SEEN_KEY = 'saiyanPortfolio.briefSeen.v1';
   const briefLines = briefBoot ? Array.from(briefBoot.querySelectorAll('.boot-reveal')) : [];
   let briefOpen = false;
@@ -2974,8 +3133,84 @@
     }
   });
 
-  // camera/viewport is derived from character position only (character centered); no manual pan/reset system
+  // Galaxy overview navigation: drag to pan, wheel/pinch to zoom, double-click to re-center.
+  function isGalaxyPannable() {
+    return state.mode === 'galaxy';
+  }
+  function galaxyViewFromClient(clientX, clientY) {
+    const rect = viewport.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top, w: rect.width, h: rect.height };
+  }
+  function beginGalaxyDrag(e) {
+    if (!isGalaxyPannable()) return;
+    if (e.button !== 0) return;
+    if (e.target.closest('button, a, input, textarea, select, .transform-panel, .menu-toggle, .top-pill, .scouter-panel, .panel, .welcome-brief')) return;
+    // Let planet clicks still work (they also pan-select in galaxy mode); only pan on empty space / background.
+    if (e.target.closest('.planet')) return;
+    state.galaxyDrag = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startX: state.viewTarget.x,
+      startY: state.viewTarget.y,
+      moved: false,
+    };
+    viewport.classList.add('dragging');
+    try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+  function moveGalaxyDrag(e) {
+    const drag = state.galaxyDrag;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    state.galaxyFree = true;
+    const baseScale = getBaseScale();
+    const s = baseScale * (state.viewTarget.zoom || state.view.zoom || 1);
+    const next = {
+      x: drag.startX - dx / s,
+      y: drag.startY - dy / s,
+      zoom: state.viewTarget.zoom,
+    };
+    state.viewTarget = clampGalaxyView(next);
+  }
+  function endGalaxyDrag(e) {
+    const drag = state.galaxyDrag;
+    if (!drag || (e && e.pointerId != null && e.pointerId !== drag.pointerId)) return;
+    state.galaxyDrag = null;
+    viewport.classList.remove('dragging');
+  }
+  viewport.addEventListener('pointerdown', beginGalaxyDrag);
+  viewport.addEventListener('pointermove', moveGalaxyDrag);
+  viewport.addEventListener('pointerup', endGalaxyDrag);
+  viewport.addEventListener('pointercancel', endGalaxyDrag);
+  viewport.addEventListener('lostpointercapture', endGalaxyDrag);
+  viewport.addEventListener('wheel', (e) => {
+    if (!isGalaxyPannable()) return;
+    e.preventDefault();
+    const baseScale = getBaseScale();
+    const current = state.viewTarget.zoom || state.view.zoom || 1;
+    const factor = Math.exp(-e.deltaY * 0.0012);
+    const nextZoomTarget = current * factor;
+    const before = clampGalaxyView({ x: state.viewTarget.x, y: state.viewTarget.y, zoom: current });
+    // zoom toward cursor
+    const pt = galaxyViewFromClient(e.clientX, e.clientY);
+    const worldX = before.x + (pt.x - pt.w / 2) / (baseScale * before.zoom);
+    const worldY = before.y + (pt.y - pt.h / 2) / (baseScale * before.zoom);
+    const afterZoom = clampGalaxyView({ x: before.x, y: before.y, zoom: nextZoomTarget }).zoom;
+    const nextX = worldX - (pt.x - pt.w / 2) / (baseScale * afterZoom);
+    const nextY = worldY - (pt.y - pt.h / 2) / (baseScale * afterZoom);
+    state.galaxyFree = true;
+    state.viewTarget = clampGalaxyView({ x: nextX, y: nextY, zoom: afterZoom });
+  }, { passive: false });
+  viewport.addEventListener('dblclick', (e) => {
+    if (!isGalaxyPannable()) return;
+    if (e.target.closest('.planet, button, a, input, textarea, select')) return;
+    resetGalaxyView();
+  });
 
+  // camera/viewport: explore mode is character-centered; galaxy overview supports free pan/zoom.
   // init
   locations.forEach(loc => { loc.paused = false; updatePlanetPosition(loc); });
   applyCharacterConfig();
@@ -2990,7 +3225,7 @@
   initTransformPanelInteractions();
   // On narrow screens the expanded panel would cover the character: start collapsed, expand on demand.
   if (window.matchMedia('(max-width: 760px)').matches) toggleTransformPanel(true);
-  // Phase 20 — begin landed at Origin Prime (no travel animation on initial load)
+  // Phase 20 â€” begin landed at Origin Prime (no travel animation on initial load)
   const originLocation = getLocation('about');
   if (originLocation) {
     originLocation.paused = false;

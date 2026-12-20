@@ -124,10 +124,10 @@
   let starCanvasW = 0;
   let starCanvasH = 0;
 
-  const WORLD_W = 4200;
-  const WORLD_H = 3000;
+  const WORLD_W = 4600;
+  const WORLD_H = 3400;
   // Solar system: all portfolio planets orbit a single central sun (heliocentric).
-  const SUN = { x: WORLD_W / 2, y: WORLD_H / 2, r: 118, name: 'Solar Core' };
+  const SUN = { x: WORLD_W / 2, y: WORLD_H / 2, r: 92, name: 'Solar Core' };
   const START_POS = { x: WORLD_W / 2, y: WORLD_H - 420 };
 
   // Character configuration (easy to modify/customize later). Avoid hardcoded appearance values elsewhere.
@@ -227,7 +227,7 @@
     return { id, name: p.name, colors: p.colors, dot: p.dot };
   });
 
-  // Heliocentric solar system.
+  // Heliocentric solar system (scaled-down, solar-system feel).
   // Real laws (scaled for readability):
   // - Planets orbit the central sun (Kepler 1st law: elliptical orbits, sun at focus).
   // - Equal areas in equal times (Kepler 2nd law): angular speed varies with distance,
@@ -235,13 +235,13 @@
   // - Inner orbits are faster (Kepler 3rd law): T^2 ∝ a^3 (mu is shared).
   const SOLAR_MU = 11000000; // gravitational parameter (visual units^3 / s^2), tuned for clear motion
   const SOLAR_ORBIT = (() => {
-    const inner = 320;
-    const step = 155;
+    // Spacing increases outward (like the real solar system), so planets don't crowd each other.
+    const radii = [360, 560, 780, 1020, 1280, 1560];
     // small eccentricities + varied periapsis orientations (realistic, but kept readable)
-    const ecc =    [0.04, 0.07, 0.05, 0.09, 0.06, 0.12];
+    const ecc =    [0.03, 0.05, 0.04, 0.06, 0.05, 0.08];
     const peri =   [0.4,  1.9,  0.9,  2.8,  1.2,  3.4];
     return (n) => {
-      const a = inner + n * step; // semi-major axis
+      const a = radii[n] || (360 + n * 220); // semi-major axis
       const e = ecc[n] || 0;
       const omega = Math.sqrt(SOLAR_MU / (a * a * a)); // mean angular speed (Kepler 3rd)
       return { a, e, peri: peri[n] || 0, omega };
@@ -265,7 +265,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(0).a, orbitE: orbitOf(0).e, periapsis: orbitOf(0).peri, orbitSpeed: orbitOf(0).omega,
       angle: 0.8, orbitIndex: 0,
-      size: 132, depth: 1.0, rotDuration: 48, floatDelay: 0,
+      size: 78, depth: 1.0, rotDuration: 48, floatDelay: 0,
       content: profilePanelHTML(),
     },
     {
@@ -283,7 +283,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(1).a, orbitE: orbitOf(1).e, periapsis: orbitOf(1).peri, orbitSpeed: orbitOf(1).omega,
       angle: 2.1, orbitIndex: 1,
-      size: 142, depth: 0.92, rotDuration: 58, floatDelay: 0.3,
+      size: 96, depth: 0.96, rotDuration: 58, floatDelay: 0.3,
       content: `
         <p>Every project, challenge, and learning experience has contributed to the skills I continue to build as a developer.</p>
         <p>My focus is creating reliable software solutions while continuously expanding my knowledge of modern technologies and engineering practices.</p>
@@ -375,7 +375,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(2).a, orbitE: orbitOf(2).e, periapsis: orbitOf(2).peri, orbitSpeed: orbitOf(2).omega,
       angle: 4.0, orbitIndex: 2,
-      size: 228, depth: 1.02, rotDuration: 84, floatDelay: 0.6,
+      size: 156, depth: 1.02, rotDuration: 84, floatDelay: 0.6,
       content: `
         <section class="innovation-prime" aria-label="Innovation Prime project archive">
           <header class="ip-overview">
@@ -549,7 +549,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(3).a, orbitE: orbitOf(3).e, periapsis: orbitOf(3).peri, orbitSpeed: orbitOf(3).omega,
       angle: 5.2, orbitIndex: 3,
-      size: 138, depth: 0.93, rotDuration: 52, floatDelay: 0.9,
+      size: 92, depth: 0.93, rotDuration: 52, floatDelay: 0.9,
       content: `
         <div class="timeline">
           <div class="timeline-item">
@@ -576,7 +576,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(4).a, orbitE: orbitOf(4).e, periapsis: orbitOf(4).peri, orbitSpeed: orbitOf(4).omega,
       angle: 3.0, orbitIndex: 4,
-      size: 146, depth: 0.9, rotDuration: 64, floatDelay: 1.0,
+      size: 110, depth: 0.94, rotDuration: 68, floatDelay: 1.0,
       content: `
         <p>Leadership experience forged in high-volume, fast-paced service environments.</p>
         <div class="timeline">
@@ -625,7 +625,7 @@
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(5).a, orbitE: orbitOf(5).e, periapsis: orbitOf(5).peri, orbitSpeed: orbitOf(5).omega,
       angle: 1.4, orbitIndex: 5,
-      size: 150, depth: 0.95, rotDuration: 66, floatDelay: 1.2,
+      size: 124, depth: 0.98, rotDuration: 72, floatDelay: 1.2,
       content: `
         <p>Career Mission is charting the next phase: growing as a software developer with a focus on Java, DevOps, and creative problem solving.</p>
         <div class="card-grid">
@@ -2696,37 +2696,54 @@
     }).join('');
     worldLines.innerHTML = `
       <defs>
-        <radialGradient id="sunCoreGrad" cx="35%" cy="35%" r="70%">
-          <stop offset="0%" stop-color="#fffbe6" />
-          <stop offset="35%" stop-color="#ffd36a" />
-          <stop offset="70%" stop-color="#ff9a2a" />
-          <stop offset="100%" stop-color="#e24a10" />
+        <radialGradient id="sunCoreGrad" cx="35%" cy="32%" r="72%">
+          <stop offset="0%" stop-color="#fffdf2" />
+          <stop offset="18%" stop-color="#fff0a8" />
+          <stop offset="45%" stop-color="#ffcc57" />
+          <stop offset="72%" stop-color="#ff8a2a" />
+          <stop offset="100%" stop-color="#d94812" />
         </radialGradient>
         <radialGradient id="sunGlowGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="rgba(255,210,120,0.55)" />
-          <stop offset="55%" stop-color="rgba(255,140,40,0.18)" />
-          <stop offset="100%" stop-color="rgba(255,120,30,0)" />
+          <stop offset="0%" stop-color="rgba(255,236,170,0.95)" />
+          <stop offset="35%" stop-color="rgba(255,170,60,0.45)" />
+          <stop offset="70%" stop-color="rgba(255,120,30,0.16)" />
+          <stop offset="100%" stop-color="rgba(255,110,20,0)" />
         </radialGradient>
-        <filter id="sunGlowFilter" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="10" result="blur" />
+        <radialGradient id="sunLimbGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="72%" stop-color="rgba(255,210,120,0)" />
+          <stop offset="100%" stop-color="rgba(255,120,40,0.55)" />
+        </radialGradient>
+        <filter id="sunGlowFilter" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="12" result="blur" />
           <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="sunCoronaBlur" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="6" />
         </filter>
       </defs>
       <g class="galaxy-layer" aria-hidden="true">
-        <circle class="galaxy-center-glow" cx="${SUN.x}" cy="${SUN.y}" r="980"></circle>
+        <circle class="galaxy-center-glow" cx="${SUN.x}" cy="${SUN.y}" r="1100"></circle>
         ${grid.join('')}
         ${constLines}
       </g>
       <g class="solar-system" aria-hidden="true">
-        <circle class="sun-corona sun-corona-c" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 3.2}"></circle>
-        <circle class="sun-corona sun-corona-b" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 2.2}"></circle>
-        <circle class="sun-corona sun-corona-a" cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r * 1.55}" fill="url(#sunGlowGrad)"></circle>
+        <circle class="sun-corona sun-corona-c" cx="${SUN.x}" cy="${SUN.y}" r="${(SUN.r * 4.8).toFixed(1)}"></circle>
+        <circle class="sun-corona sun-corona-b" cx="${SUN.x}" cy="${SUN.y}" r="${(SUN.r * 3.2).toFixed(1)}"></circle>
+        <circle class="sun-corona sun-corona-a" cx="${SUN.x}" cy="${SUN.y}" r="${(SUN.r * 2.2).toFixed(1)}" fill="url(#sunGlowGrad)"></circle>
         ${orbitRings}
-        <g class="sun-body" filter="url(#sunGlowFilter)">
-          <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r}" fill="url(#sunCoreGrad)"></circle>
-          <circle cx="${SUN.x - SUN.r * 0.22}" cy="${SUN.y - SUN.r * 0.24}" r="${SUN.r * 0.28}" fill="rgba(255,255,235,0.35)"></circle>
+        <g class="sun-body">
+          <circle class="sun-halo" cx="${SUN.x}" cy="${SUN.y}" r="${(SUN.r * 1.85).toFixed(1)}" fill="url(#sunGlowGrad)" filter="url(#sunCoronaBlur)"></circle>
+          <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r}" fill="url(#sunCoreGrad)" filter="url(#sunGlowFilter)"></circle>
+          <circle cx="${SUN.x}" cy="${SUN.y}" r="${SUN.r}" fill="url(#sunLimbGrad)"></circle>
+          <g class="sun-surface" opacity="0.22">
+            <path d="M ${SUN.x - 52} ${SUN.y - 18} C ${SUN.x - 20} ${SUN.y - 42}, ${SUN.x + 18} ${SUN.y - 38}, ${SUN.x + 54} ${SUN.y - 10}" fill="none" stroke="#ffe8a8" stroke-width="5" stroke-linecap="round"/>
+            <path d="M ${SUN.x - 58} ${SUN.y + 18} C ${SUN.x - 10} ${SUN.y + 44}, ${SUN.x + 24} ${SUN.y + 30}, ${SUN.x + 60} ${SUN.y + 12}" fill="none" stroke="#ffd27a" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="${SUN.x + 18}" cy="${SUN.y - 8}" r="7" fill="#ffb357" />
+            <circle cx="${SUN.x - 26}" cy="${SUN.y + 24}" r="5" fill="#ffb357" />
+          </g>
+          <circle cx="${SUN.x - SUN.r * 0.28}" cy="${SUN.y - SUN.r * 0.30}" r="${(SUN.r * 0.22).toFixed(1)}" fill="rgba(255,255,235,0.45)"></circle>
         </g>
-        <text class="sun-label" x="${SUN.x}" y="${SUN.y + SUN.r + 28}" text-anchor="middle">SOLAR CORE</text>
+        <text class="sun-label" x="${SUN.x}" y="${(SUN.y + SUN.r + 34).toFixed(1)}" text-anchor="middle">SOLAR CORE</text>
       </g>
       <line id="routeLine" class="route-line" x1="0" y1="0" x2="0" y2="0"></line>
     `;

@@ -228,23 +228,20 @@
   });
 
   // Heliocentric solar system (scaled-down, solar-system feel).
-  // Real laws (scaled for readability):
-  // - Planets orbit the central sun (Kepler 1st law: elliptical orbits, sun at focus).
-  // - Equal areas in equal times (Kepler 2nd law): angular speed varies with distance,
-  //   integrated as dθ/dt = sqrt(mu * a * (1-e^2)) / r^2.
-  // - Inner orbits are faster (Kepler 3rd law): T^2 ∝ a^3 (mu is shared).
-  const SOLAR_MU = 11000000; // gravitational parameter (visual units^3 / s^2), tuned for clear motion
+  // Real-solar-system rules (scaled for readability):
+  // - Each planet orbits the central sun on its OWN path/line (no shared orbits).
+  // - Circular, concentric orbits around the sun keep paths separate so planets never overlap.
+  // - Spacing increases outward (like real planetary spacing) with clearance larger than planet sizes.
+  // - Inner orbits move faster (Kepler 3rd law): T^2 ? a^3 => omega = sqrt(mu / a^3).
+  const SOLAR_MU = 14000000; // gravitational parameter (visual units^3 / s^2), tuned for clear motion
   const SOLAR_ORBIT = (() => {
-    // Spacing increases outward (like the real solar system), so planets don't crowd each other.
-    const radii = [360, 560, 780, 1020, 1280, 1560];
-    // small eccentricities + varied periapsis orientations (realistic, but kept readable)
-    const ecc =    [0.03, 0.05, 0.04, 0.06, 0.05, 0.08];
-    const peri =   [0.4,  1.9,  0.9,  2.8,  1.2,  3.4];
+    // Widely spaced radii (outward-growing gaps) so every planet has its own clear lane.
+    const radii = [400, 620, 840, 1080, 1320, 1560];
     return (n) => {
-      const a = radii[n] || (360 + n * 220); // semi-major axis
-      const e = ecc[n] || 0;
-      const omega = Math.sqrt(SOLAR_MU / (a * a * a)); // mean angular speed (Kepler 3rd)
-      return { a, e, peri: peri[n] || 0, omega };
+      const a = radii[n] || (400 + n * 240); // semi-major axis (orbit radius)
+      const e = 0; // circular orbits: distinct, non-crossing paths
+      const omega = Math.sqrt(SOLAR_MU / (a * a * a)); // inner planets orbit faster
+      return { a, e, peri: 0, omega };
     };
   })();
   const orbitOf = (n) => SOLAR_ORBIT(n);

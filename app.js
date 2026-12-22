@@ -54,7 +54,7 @@
 
   const PROFILE = {
     name: 'Messie Rutayomba',
-    title: 'Software Developer | Java â€¢ DevOps â€¢ Problem Solving',
+    title: 'Software Developer | Java • DevOps • Problem Solving',
     lead: 'Welcome to my corner of the galaxy.',
     bio: [
       'I am a software developer with a passion for building practical solutions and continuously expanding my technical skills. My journey combines real-world leadership experience with hands-on software development, giving me a unique perspective on both technology and teamwork.',
@@ -72,7 +72,7 @@
     facts: [
       { label: 'Location', value: 'Corinth, Texas' },
       { label: 'Current Path', value: 'Software Application Development' },
-      { label: 'Interests', value: 'Software Engineering â€¢ DevOps â€¢ System Design â€¢ Technology Innovation' },
+      { label: 'Interests', value: 'Software Engineering • DevOps • System Design • Technology Innovation' },
       { label: 'Status', value: 'Exploring the galaxy one project at a time.' },
     ],
     powerLevel: 'OVER 9000',
@@ -85,7 +85,7 @@
   function profilePanelHTML() {
     const bio = PROFILE.bio.map(p => `<p class="profile-summary">${p}</p>`).join('');
     const mission = PROFILE.mission.map(item => `<li>${item}</li>`).join('');
-    const values = PROFILE.values.map(v => `<li><span aria-hidden="true">âš¡</span> ${v}</li>`).join('');
+    const values = PROFILE.values.map(v => `<li><span aria-hidden="true">⚡</span> ${v}</li>`).join('');
     const facts = PROFILE.facts.map(f => `<div><dt>${f.label}</dt><dd>${f.value}</dd></div>`).join('');
     return `
       <article class="profile-card">
@@ -102,7 +102,7 @@
         <dl class="profile-facts">${facts}</dl>
         <div class="profile-actions cta-row">
           <a class="btn profile-btn" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab">
-            <span class="icon" aria-hidden="true">ðŸ“„</span><span>Resume</span>
+            <span class="icon" aria-hidden="true">📄</span><span>Resume</span>
           </a>
           <a class="btn secondary profile-btn" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub in a new tab">
             <span class="icon icon-svg" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38l-.01-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></span><span>GitHub</span>
@@ -252,9 +252,9 @@
       title: 'Origin Prime',
       destLabel: 'Origin Prime',
       destSub: 'About Me',
-      icon: 'ðŸŒŽ',
+      icon: '🌎',
       radarCode: 'OP',
-      subtitle: `${PROFILE.title} Â· Explorer Profile`,
+      subtitle: `${PROFILE.title} · Explorer Profile`,
       navLabel: 'Origin Prime',
       mapLabel: 'Origin Prime',
       category: 'About Me',
@@ -270,13 +270,13 @@
       title: 'Tech Nexus',
       destLabel: 'Tech Nexus',
       destSub: 'Skills',
-      icon: 'ðŸ› ',
+      icon: '🛠',
       radarCode: 'TN',
       subtitle: 'Capabilities and tools',
       navLabel: 'Tech Nexus',
       mapLabel: 'Tech Nexus',
       category: 'Skills',
-      kicker: 'Tech Nexus Â· Capability Scan',
+      kicker: 'Tech Nexus · Capability Scan',
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(1).a, orbitE: orbitOf(1).e, periapsis: orbitOf(1).peri, orbitSpeed: orbitOf(1).omega,
       angle: 2.1, orbitIndex: 1,
@@ -289,53 +289,53 @@
           <section class="skill-group">
             <h3>Software Development</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">âš™ï¸</span>Java</li>
-              <li><span aria-hidden="true">âš™ï¸</span>Object-Oriented Programming (OOP)</li>
-              <li><span aria-hidden="true">âš™ï¸</span>API Design</li>
-              <li><span aria-hidden="true">âš™ï¸</span>Code Review</li>
-              <li><span aria-hidden="true">âš™ï¸</span>Unit Testing</li>
-              <li><span aria-hidden="true">âš™ï¸</span>Agile Methodology</li>
+              <li><span aria-hidden="true">⚙️</span>Java</li>
+              <li><span aria-hidden="true">⚙️</span>Object-Oriented Programming (OOP)</li>
+              <li><span aria-hidden="true">⚙️</span>API Design</li>
+              <li><span aria-hidden="true">⚙️</span>Code Review</li>
+              <li><span aria-hidden="true">⚙️</span>Unit Testing</li>
+              <li><span aria-hidden="true">⚙️</span>Agile Methodology</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Data &amp; Reporting</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">ðŸ“Š</span>Power BI</li>
-              <li><span aria-hidden="true">ðŸ“Š</span>Tableau</li>
-              <li><span aria-hidden="true">ðŸ“Š</span>Microsoft Excel</li>
-              <li><span aria-hidden="true">ðŸ“Š</span>Data Reporting</li>
-              <li><span aria-hidden="true">ðŸ“Š</span>Data Management</li>
+              <li><span aria-hidden="true">📊</span>Power BI</li>
+              <li><span aria-hidden="true">📊</span>Tableau</li>
+              <li><span aria-hidden="true">📊</span>Microsoft Excel</li>
+              <li><span aria-hidden="true">📊</span>Data Reporting</li>
+              <li><span aria-hidden="true">📊</span>Data Management</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Technical Foundations</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">ðŸ”¹</span>Problem Solving</li>
-              <li><span aria-hidden="true">ðŸ”¹</span>Software Design</li>
-              <li><span aria-hidden="true">ðŸ”¹</span>System Analysis</li>
-              <li><span aria-hidden="true">ðŸ”¹</span>Workflow Optimization</li>
-              <li><span aria-hidden="true">ðŸ”¹</span>Technical Documentation</li>
+              <li><span aria-hidden="true">🔹</span>Problem Solving</li>
+              <li><span aria-hidden="true">🔹</span>Software Design</li>
+              <li><span aria-hidden="true">🔹</span>System Analysis</li>
+              <li><span aria-hidden="true">🔹</span>Workflow Optimization</li>
+              <li><span aria-hidden="true">🔹</span>Technical Documentation</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Professional Skills</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">â­</span>Leadership</li>
-              <li><span aria-hidden="true">â­</span>Team Collaboration</li>
-              <li><span aria-hidden="true">â­</span>Time Management</li>
-              <li><span aria-hidden="true">â­</span>Communication Strategy</li>
-              <li><span aria-hidden="true">â­</span>Customer Service</li>
+              <li><span aria-hidden="true">⭐</span>Leadership</li>
+              <li><span aria-hidden="true">⭐</span>Team Collaboration</li>
+              <li><span aria-hidden="true">⭐</span>Time Management</li>
+              <li><span aria-hidden="true">⭐</span>Communication Strategy</li>
+              <li><span aria-hidden="true">⭐</span>Customer Service</li>
             </ul>
           </section>
 
           <section class="skill-group">
             <h3>Languages</h3>
             <ul class="skill-grid">
-              <li><span aria-hidden="true">ðŸŒŽ</span>English</li>
-              <li><span aria-hidden="true">ðŸŒŽ</span>Kinyarwanda</li>
+              <li><span aria-hidden="true">🌎</span>English</li>
+              <li><span aria-hidden="true">🌎</span>Kinyarwanda</li>
             </ul>
           </section>
         </div>
@@ -346,11 +346,11 @@
           <p class="skill-training-path">Software Application Development</p>
           <p class="skill-training-kicker">Current areas of growth</p>
           <ul class="skill-grid skill-grid-growth">
-            <li><span aria-hidden="true">ðŸš€</span>Advanced Java Development</li>
-            <li><span aria-hidden="true">ðŸš€</span>DevOps Practices</li>
-            <li><span aria-hidden="true">ðŸš€</span>Cloud Technologies</li>
-            <li><span aria-hidden="true">ðŸš€</span>Software Engineering Principles</li>
-            <li><span aria-hidden="true">ðŸš€</span>Building Real-World Applications</li>
+            <li><span aria-hidden="true">🚀</span>Advanced Java Development</li>
+            <li><span aria-hidden="true">🚀</span>DevOps Practices</li>
+            <li><span aria-hidden="true">🚀</span>Cloud Technologies</li>
+            <li><span aria-hidden="true">🚀</span>Software Engineering Principles</li>
+            <li><span aria-hidden="true">🚀</span>Building Real-World Applications</li>
           </ul>
         </div>
 
@@ -362,7 +362,7 @@
       title: 'Innovation Prime',
       destLabel: 'Innovation Prime',
       destSub: 'Projects',
-      icon: 'ðŸš€',
+      icon: '🚀',
       radarCode: 'IP',
       subtitle: 'Project Archive',
       navLabel: 'Innovation Prime',
@@ -380,13 +380,13 @@
             <p>This planet serves as the central hub for the software solutions, technical challenges, and engineering projects I have built throughout my development journey.</p>
             <p>Every project represents an opportunity to solve problems, strengthen technical skills, and transform ideas into working solutions.</p>
             <p>Explore the facilities below to discover the technologies, systems, and applications I have created.</p>
-            <blockquote class="ip-quote">â€œCode is more than syntax. It is the process of transforming ideas into solutions.â€</blockquote>
+            <blockquote class="ip-quote">“Code is more than syntax. It is the process of transforming ideas into solutions.”</blockquote>
           </header>
 
           <div class="ip-city" role="list" aria-label="Project facilities">
             <article class="facility operational" data-facility="ledger-city" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-ledger-city">
-                <span class="facility-icon" aria-hidden="true">ðŸ™</span>
+                <span class="facility-icon" aria-hidden="true">🏙</span>
                 <span class="facility-heading">
                   <span class="facility-name">LEDGER CITY</span>
                   <span class="facility-project">Financial Ledger Management System</span>
@@ -442,7 +442,7 @@
 
             <article class="facility operational" data-facility="transfer-station" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-transfer-station">
-                <span class="facility-icon" aria-hidden="true">ðŸ›°</span>
+                <span class="facility-icon" aria-hidden="true">🛰</span>
                 <span class="facility-heading">
                   <span class="facility-name">TRANSFER STATION</span>
                   <span class="facility-project">Quick &amp; Easy File Transfer System</span>
@@ -493,7 +493,7 @@
               <div class="future-grid">
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">â˜ï¸</span>
+                    <span class="facility-icon" aria-hidden="true">☁️</span>
                     <span class="facility-heading">
                       <span class="facility-name">CLOUD STATION</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -505,7 +505,7 @@
 
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">ðŸ›°</span>
+                    <span class="facility-icon" aria-hidden="true">🛰</span>
                     <span class="facility-heading">
                       <span class="facility-name">DEVOPS OUTPOST</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -517,7 +517,7 @@
 
                 <article class="facility under-construction" role="listitem" aria-disabled="true">
                   <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">ðŸ¤–</span>
+                    <span class="facility-icon" aria-hidden="true">🤖</span>
                     <span class="facility-heading">
                       <span class="facility-name">AUTOMATION LAB</span>
                       <span class="facility-status under-construction">Status: Under Construction</span>
@@ -536,13 +536,13 @@
       title: 'Training Grounds',
       destLabel: 'Training Grounds',
       destSub: 'Learning Journey',
-      icon: 'ðŸ“ˆ',
+      icon: '📈',
       radarCode: 'TG',
       subtitle: 'Growth and exploration',
       navLabel: 'Training Grounds',
       mapLabel: 'Training Grounds',
       category: 'Learning Journey',
-      kicker: 'Training Grounds Â· Growth Log',
+      kicker: 'Training Grounds · Growth Log',
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(3).a, orbitE: orbitOf(3).e, periapsis: orbitOf(3).peri, orbitSpeed: orbitOf(3).omega,
       angle: 5.2, orbitIndex: 3,
@@ -550,8 +550,8 @@
       content: `
         <div class="timeline">
           <div class="timeline-item">
-            <strong>Year Up United â€” Certificate, Software Application Development</strong>
-            <span class="timeline-meta">Dallas, TX Â· Sep 2026 â€“ July 2027</span>
+            <strong>Year Up United — Certificate, Software Application Development</strong>
+            <span class="timeline-meta">Dallas, TX · Sep 2026 – July 2027</span>
             <p>Intensive career development program focused on professional skills, technical training, and corporate internship experience.</p>
           </div>
         </div>
@@ -563,13 +563,13 @@
       title: 'Leadership Core',
       destLabel: 'Leadership Core',
       destSub: 'Leadership Experience',
-      icon: 'ðŸ‘‘',
+      icon: '👑',
       radarCode: 'LC',
       subtitle: 'Leadership experience',
       navLabel: 'Leadership Core',
       mapLabel: 'Leadership Core',
       category: 'Leadership Experience',
-      kicker: 'Leadership Core Â· Command Log',
+      kicker: 'Leadership Core · Command Log',
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(4).a, orbitE: orbitOf(4).e, periapsis: orbitOf(4).peri, orbitSpeed: orbitOf(4).omega,
       angle: 3.0, orbitIndex: 4,
@@ -578,8 +578,8 @@
         <p>Leadership experience forged in high-volume, fast-paced service environments.</p>
         <div class="timeline">
           <div class="timeline-item">
-            <strong>AMC Highland Village 12 â€” Manager</strong>
-            <span class="timeline-meta">Highland Village, TX Â· Dec. 2023 â€“ Oct. 2023</span>
+            <strong>AMC Highland Village 12 — Manager</strong>
+            <span class="timeline-meta">Highland Village, TX · Dec. 2023 – Oct. 2023</span>
             <ul>
               <li>Delivered service to over 20,000 guests per month, driving throughput and coverage across shifts and venue areas.</li>
               <li>Coordinated shift operations across 120 staff per month and earned promotion into broader operational scope and staff leadership.</li>
@@ -587,8 +587,8 @@
             </ul>
           </div>
           <div class="timeline-item">
-            <strong>Take 5 Carwash â€” Team Lead</strong>
-            <span class="timeline-meta">McKinney, TX Â· Aug. 2021 â€“ Aug. 2023</span>
+            <strong>Take 5 Carwash — Team Lead</strong>
+            <span class="timeline-meta">McKinney, TX · Aug. 2021 – Aug. 2023</span>
             <ul>
               <li>Led 20 staff members per month across shift operations and core team workflows.</li>
               <li>Improved task organization and output quality for project delivery at a high-volume automotive services site.</li>
@@ -596,8 +596,8 @@
             </ul>
           </div>
           <div class="timeline-item">
-            <strong>Kroger â€” Front End Attendant</strong>
-            <span class="timeline-meta">McKinney, TX Â· June 2021 â€“ Aug. 2021</span>
+            <strong>Kroger — Front End Attendant</strong>
+            <span class="timeline-meta">McKinney, TX · June 2021 – Aug. 2021</span>
             <ul>
               <li>Supported front-end customer service across 4,000 transactions per month.</li>
               <li>Processed over 3,000 transactions per month with faster throughput and improved service speed.</li>
@@ -612,13 +612,13 @@
       title: 'Career Mission',
       destLabel: 'Career Mission',
       destSub: 'Career Goals',
-      icon: 'ðŸŽ¯',
+      icon: '🎯',
       radarCode: 'CM',
       subtitle: 'Career goals',
       navLabel: 'Career Mission',
       mapLabel: 'Career Mission',
       category: 'Career Goals',
-      kicker: 'Career Mission Â· Flight Plan',
+      kicker: 'Career Mission · Flight Plan',
       cx: SUN.x, cy: SUN.y,
       orbitA: orbitOf(5).a, orbitE: orbitOf(5).e, periapsis: orbitOf(5).peri, orbitSpeed: orbitOf(5).omega,
       angle: 1.4, orbitIndex: 5,
@@ -628,12 +628,12 @@
         <div class="card-grid">
           <div class="card"><h3>Target Role</h3><p>Software Developer with a DevOps mindset and a focus on reliable delivery.</p></div>
           <div class="card"><h3>Focus Areas</h3><p>Java, API design, unit testing, code review, agile delivery, and operational excellence.</p></div>
-          <div class="card"><h3>Next Milestone</h3><p>Year Up United â€” Software Application Development (Sep 2026 â€“ July 2027).</p></div>
+          <div class="card"><h3>Next Milestone</h3><p>Year Up United — Software Application Development (Sep 2026 – July 2027).</p></div>
         </div>
         <p>Open to teams where software engineering and operations intersect. Connect through LinkedIn or explore the repository network.</p>
         <div class="cta-row">
-          <a class="btn" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer">Professional Network Profile â†—</a>
-          <a class="btn secondary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer">GitHub Repository Network â†—</a>
+          <a class="btn" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer">Professional Network Profile ↗</a>
+          <a class="btn secondary" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer">GitHub Repository Network ↗</a>
         </div>
       `,
     },
@@ -654,7 +654,7 @@
     cameraZoom: 1,
     focusZoom: 1.12,
     baseZoom: 1,
-    introCam: null, // { start, dur, fromZoom, toZoom, fromX, fromY } â€” opening approach to Origin Prime
+    introCam: null, // { start, dur, fromZoom, toZoom, fromX, fromY } — opening approach to Origin Prime
     introOffsetX: 0,
     introOffsetY: 0,
     particles: [],
@@ -1875,7 +1875,7 @@
     if (state.mode !== 'galaxy' || !location) return;
     state.overviewTargetId = location.id;
     state.targetLocationId = location.id;
-    setMissionStatus(`Target Locked Â· ${location.destLabel || location.navLabel}`, 'locked');
+    setMissionStatus(`Target Locked · ${location.destLabel || location.navLabel}`, 'locked');
     if (location.el) {
       location.el.classList.remove('selecting');
       void location.el.offsetWidth;
@@ -1920,7 +1920,7 @@
       void location.el.offsetWidth;
       location.el.classList.add('selecting');
     }
-    setMissionStatus(`Target Locked Â· ${location.destLabel || location.navLabel}`, 'locked');
+    setMissionStatus(`Target Locked · ${location.destLabel || location.navLabel}`, 'locked');
 
     // Brief lock confirmation beat, then the existing cinematic charge/launch/hyperspace sequence.
     state._targetLockTimer = window.setTimeout(() => {
@@ -2030,7 +2030,7 @@
     // arrival: confident expression and landing settle pose
     state.expression = 'confident';
     state.arrivalPoseUntil = now + 1400;
-    setMissionStatus(`Arriving Â· ${travel.location.destLabel || travel.location.navLabel}`, 'arriving');
+    setMissionStatus(`Arriving · ${travel.location.destLabel || travel.location.navLabel}`, 'arriving');
 
     const formId = state.selectedFormId || 'base';
     const firstVisit = !state.visited.has(travel.location.id);
@@ -2227,7 +2227,7 @@
 
   function getCurrentOrbitLabel() {
     if (state.travel && state.travel.location) {
-      return `In Transit â†’ ${state.travel.location.navLabel || state.travel.location.title}`;
+      return `In Transit → ${state.travel.location.navLabel || state.travel.location.title}`;
     }
     if (state.currentLocationId) {
       const loc = getLocation(state.currentLocationId);
@@ -2477,8 +2477,8 @@
     const fitText = (text) => {
       if (c.measureText(text).width <= maxTextW) return text;
       let out = text;
-      while (out.length > 3 && c.measureText(out + 'â€¦').width > maxTextW) out = out.slice(0, -1);
-      return out + 'â€¦';
+      while (out.length > 3 && c.measureText(out + '…').width > maxTextW) out = out.slice(0, -1);
+      return out + '…';
     };
     if (target) {
       const dist = Math.round(Math.hypot(target.x - origin.x, target.y - origin.y));
@@ -2536,7 +2536,7 @@
       const isCurrent = status.key === 'current';
       const isTarget = id === highlightId;
       btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
-      btn.setAttribute('aria-label', `${loc.destLabel || loc.navLabel} â€” ${loc.destSub || loc.category || 'Destination'} (${status.label})`);
+      btn.setAttribute('aria-label', `${loc.destLabel || loc.navLabel} — ${loc.destSub || loc.category || 'Destination'} (${status.label})`);
       btn.dataset.status = status.key;
       const item = btn.closest('.nav-item');
       if (item) {
@@ -2585,7 +2585,7 @@
     if (!galaxyTooltip || state.mode !== 'galaxy') return;
     const status = destinationStatus(loc);
     const locked = state.targetLocationId === loc.id || state.overviewTargetId === loc.id;
-    galaxyTooltip.innerHTML = `<strong>${loc.title}</strong><span>${loc.destSub || loc.subtitle || loc.category || loc.kicker || 'Planet'}</span><span class="status ${status.key} ${locked ? 'locked' : ''}">${status.label}${locked ? ' Â· Locked' : ''}</span>`;
+    galaxyTooltip.innerHTML = `<strong>${loc.title}</strong><span>${loc.destSub || loc.subtitle || loc.category || loc.kicker || 'Planet'}</span><span class="status ${status.key} ${locked ? 'locked' : ''}">${status.label}${locked ? ' · Locked' : ''}</span>`;
     galaxyTooltip.classList.add('visible');
     galaxyTooltip.setAttribute('aria-hidden', 'false');
     if (evt) moveGalaxyTooltip(evt);
@@ -2677,7 +2677,7 @@
       navBtn.type = 'button';
       navBtn.dataset.locId = loc.id;
       navBtn.innerHTML = `
-        <span class="dest-icon" aria-hidden="true">${loc.icon || 'ðŸª'}</span>
+        <span class="dest-icon" aria-hidden="true">${loc.icon || '🪐'}</span>
         <span class="dest-copy">
           <span class="dest-name">${loc.destLabel || loc.navLabel || loc.title}</span>
           <span class="dest-sub">${loc.destSub || loc.category || 'Destination'}</span>
@@ -2790,11 +2790,11 @@
     const linkedinIcon = `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 0 1 .016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z"/></svg>`;
 
     commandActions.innerHTML = `
-      <li><a id="quickResume" class="command-action external" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab"><span class="cmd-icon" aria-hidden="true">ðŸ“„</span><span class="cmd-copy"><span class="cmd-label">Resume</span><small class="cmd-sub">Mission Dossier</small></span></a></li>
+      <li><a id="quickResume" class="command-action external" href="${PROFILE.resume}" target="_blank" rel="noopener noreferrer" aria-label="Open resume in a new tab"><span class="cmd-icon" aria-hidden="true">📄</span><span class="cmd-copy"><span class="cmd-label">Resume</span><small class="cmd-sub">Mission Dossier</small></span></a></li>
       <li><a id="quickGithub" class="command-action external github-link" href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub Repository Network in a new tab"><span class="cmd-icon icon-svg" aria-hidden="true">${githubIcon}</span><span class="cmd-copy"><span class="cmd-label">GitHub</span><small class="cmd-sub">Repository Network</small></span></a></li>
       <li><a id="quickLinkedin" class="command-action external linkedin-link" href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer" aria-label="Open Professional Network Profile in a new tab"><span class="cmd-icon icon-svg" aria-hidden="true">${linkedinIcon}</span><span class="cmd-copy"><span class="cmd-label">LinkedIn</span><small class="cmd-sub">Network</small></span></a></li>
-      <li><button type="button" id="quickTransform" class="command-action" data-action="transformations"><span class="cmd-icon" aria-hidden="true">âš¡</span><span class="cmd-copy"><span class="cmd-label">Transformations</span><small class="cmd-sub">Saiyan Forms</small></span></button></li>
-      <li><button type="button" id="quickGalaxy" class="command-action" data-action="galaxy" aria-pressed="false"><span class="cmd-icon" aria-hidden="true">ðŸ—º</span><span class="cmd-copy"><span class="cmd-label">Galaxy Overview</span><small class="cmd-sub">Strategic Map</small></span></button></li>
+      <li><button type="button" id="quickTransform" class="command-action" data-action="transformations"><span class="cmd-icon" aria-hidden="true">⚡</span><span class="cmd-copy"><span class="cmd-label">Transformations</span><small class="cmd-sub">Saiyan Forms</small></span></button></li>
+      <li><button type="button" id="quickGalaxy" class="command-action" data-action="galaxy" aria-pressed="false"><span class="cmd-icon" aria-hidden="true">🗺</span><span class="cmd-copy"><span class="cmd-label">Galaxy Overview</span><small class="cmd-sub">Strategic Map</small></span></button></li>
     `;
 
     commandActions.querySelectorAll('[data-action]').forEach(el => {
@@ -2887,7 +2887,7 @@
     });
   }
 
-  // Phase 20 â€” adventure start: scouter boot sequence + first-time exploration guide
+  // Phase 20 — adventure start: scouter boot sequence + first-time exploration guide
   const BRIEF_SEEN_KEY = 'saiyanPortfolio.briefSeen.v1';
   const briefLines = briefBoot ? Array.from(briefBoot.querySelectorAll('.boot-reveal')) : [];
   let briefOpen = false;
@@ -3261,7 +3261,7 @@
   initTransformPanelInteractions();
   // On narrow screens the expanded panel would cover the character: start collapsed, expand on demand.
   if (window.matchMedia('(max-width: 760px)').matches) toggleTransformPanel(true);
-  // Phase 20 â€” begin landed at Origin Prime (no travel animation on initial load)
+  // Phase 20 — begin landed at Origin Prime (no travel animation on initial load)
   const originLocation = getLocation('about');
   if (originLocation) {
     originLocation.paused = false;

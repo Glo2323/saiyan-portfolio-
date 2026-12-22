@@ -125,17 +125,16 @@ export function createTrains(quality) {
   const trains = [];
   const plan = quality > 0.8 ? { grand: 6, meridian: 4 } : { grand: 4, meridian: 2 };
   for (const l of LINES) {
-    if (!l.closed) { trains.push({ line: l, lane: 0, dir: 1, s: l.length * 0.4, v: 0, dwell: 0, next: null, cars: 4 }); continue; }
+    if (!l.closed) { trains.push({ line: l, lane: 0, dir: 1, s: l.length * 0.4, v: 0, dwell: 0, left: 0, cars: 4 }); continue; }
     const n = plan[l.name];
-    for (let i = 0; i < n; i++) trains.push({ line: l, lane: i % 2 ? -2.7 : 2.7, dir: i % 2 ? -1 : 1, s: ((Math.floor(i / 2) + (i % 2) * 0.35) / Math.ceil(n / 2)) * l.length + 20, v: 0, dwell: 0, next: null, cars: 5 });
+    for (let i = 0; i < n; i++) trains.push({ line: l, lane: i % 2 ? -2.7 : 2.7, dir: i % 2 ? -1 : 1, s: ((Math.floor(i / 2) + (i % 2) * 0.35) / Math.ceil(n / 2)) * l.length + 20, v: 0, dwell: 0, left: 0, cars: 5 });
   }
   const TOP = 42, ACC = 9;
   const gap = (t, to) => { const L = t.line.length, d = (to - t.s) * t.dir; return t.line.closed ? ((d % L) + L) % L : d; };
+  // `left` is the distance still to run to the next stop. A stop just departed from is a full lap away.
   function pickStop(t) {
-    if (!t.line.closed) { t.next = t.dir > 0 ? t.line.length - 34 : 34; return; }
-    let best = null, bd = Infinity;
-    for (const s of t.line.stops) { const d = gap(t, s); if (d > 1 && d < bd) { bd = d; best = s; } }
-    t.next = best;
+    if (!t.line.closed) { t.left = t.dir > 0 ? t.line.length - 34 - t.s : t.s - 34; return; }
+    t.left = Math.min(...t.line.stops.map((s) => { const d = gap(t, s); return d < 1 || d > t.line.length - 1 ? t.line.length : d; }));
   }
   trains.forEach(pickStop);
   function step(dt) {
@@ -145,15 +144,15 @@ export function createTrains(quality) {
         if (t.dwell <= 0) { if (!t.line.closed) t.dir *= -1; pickStop(t); }
         continue;
       }
-      const left = gap(t, t.next), d = left > t.line.length - 2 && t.line.closed ? 0 : left;
       let room = Infinity;
       for (const o of trains) if (o !== t && o.line === t.line && o.lane === t.lane && t.line.closed) room = Math.min(room, gap(t, o.s) - o.cars * CAR - 30);
-      const want = Math.min(TOP, Math.sqrt(2 * ACC * 0.8 * Math.max(0, Math.min(d, room))) + (room > 1 ? 0.25 : 0));
+      const want = Math.min(TOP, Math.sqrt(2 * ACC * 0.8 * Math.max(0, Math.min(t.left, room))) + (room > 1 ? 0.25 : 0));
       t.v = want > t.v ? Math.min(want, t.v + ACC * dt) : want;
-      const move = Math.min(t.v * dt, d);
+      const move = Math.min(t.v * dt, t.left);
       t.s += move * t.dir;
+      t.left -= move;
       if (t.line.closed) t.s = ((t.s % t.line.length) + t.line.length) % t.line.length;
-      if (d - move < 0.05) { t.v = 0; t.dwell = 5; }
+      if (t.left < 0.05) { t.v = 0; t.dwell = 5; }
     }
   }
   const cars = trains.reduce((n, t) => n + t.cars, 0), noses = trains.length * 2;

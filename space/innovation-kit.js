@@ -1,0 +1,208 @@
+// Building blocks for Innovation Prime: geometry batching, track sweeps, window and street textures, trains.
+import * as T from '../vendor/three.min.js';
+import { R, LINES, newFrame } from './innovation-layout.js';
+
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const _c = new T.Color();
+
+// Collects many small shapes into one mesh per material, so a whole city costs a handful of draw calls.
+export function createBatch() {
+  const kinds = {};
+  return {
+    add(kind, geo, matrix, color = '#ffffff') {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      if (matrix) g.applyMatrix4(matrix);
+      const n = g.attributes.position.count, col = new Float32Array(n * 3);
+      _c.set(color);
+      for (let i = 0; i < n; i++) col.set([_c.r, _c.g, _c.b], i * 3);
+      g.setAttribute('color', new T.BufferAttribute(col, 3));
+      if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2));
+      (kinds[kind] = kinds[kind] || []).push(g);
+    },
+    // Returns { kind: geometry }. Release the pieces once merged.
+    merge() {
+      const out = {};
+      for (const k in kinds) { out[k] = T.mergeGeometries(kinds[k]); kinds[k].forEach((g) => g.dispose()); }
+      return out;
+    },
+  };
+}
+
+// The same geometry for the planet seen from space: heights are pressed down so towers suit a globe.
+export function flatten(geo, k) {
+  const g = geo.clone(), p = g.attributes.position, v = V();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const l = v.length(); v.multiplyScalar((R + (l - R) * (l > R ? k : 1)) / l); p.setXYZ(i, v.x, v.y, v.z); }
+  p.needsUpdate = true;
+  return g;
+}
+
+// Extrude a cross-section along a railway line from distance a to b, following the curve of the planet.
+// profile: [lateral, height above track] points; offset and rise shift it along the way.
+const F0 = newFrame();
+export function sweep(line, a, b, profile, { closed = true, step = line.step, offset = 0, rise = 0, tile = 40 } = {}) {
+  const n = Math.max(1, Math.round((b - a) / step)), m = profile.length, rings = [], pos = [], uv = [];
+  for (let i = 0; i <= n; i++) {
+    const s = a + ((b - a) * i) / n, f = line.frame(s, F0);
+    const o = typeof offset === 'function' ? offset(s) : offset, y = typeof rise === 'function' ? rise(s) : rise;
+    rings.push(profile.map(([x, h]) => f.n.clone().multiplyScalar(R + f.h + h + y).addScaledVector(f.side, x + o)));
+  }
+  const edges = closed ? m : m - 1;
+  for (let i = 0; i < n; i++) for (let j = 0; j < edges; j++) {
+    const k = (j + 1) % m, p = [rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]];
+    const s0 = (a + ((b - a) * i) / n) / tile, s1 = (a + ((b - a) * (i + 1)) / n) / tile, v0 = j / edges, v1 = (j + 1) / edges;
+    for (const q of [0, 1, 2, 0, 2, 3]) { pos.push(p[q].x, p[q].y, p[q].z); uv.push(q > 1 ? s1 : s0, q === 1 || q === 2 ? v1 : v0); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2));
+  g.computeVertexNormals();
+  return g;
+}
+export const box = (x0, x1, y0, y1) => [[x0, y0], [x0, y1], [x1, y1], [x1, y0]];
+
+// Matrix of a point beside a line: x across, y up, z along the track.
+export function trackMatrix(line, s, across = 0, up = 0, fromGround = false, out = new T.Matrix4()) {
+  const f = line.frame(s, F0);
+  out.makeBasis(f.side, f.n, f.t.clone().negate());
+  return out.setPosition(f.n.clone().multiplyScalar(R + (fromGround ? 0 : f.h) + up).addScaledVector(f.side, across));
+}
+
+export function canvasTexture(w, h, draw, repeat) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
+  return t;
+}
+
+// Lit windows. One tile covers 14 x 44 units of wall; the bottom-left texel stays dark for roofs.
+export function windowTexture(rand, colors, density) {
+  return canvasTexture(128, 256, (g) => {
+    g.fillStyle = '#04070f'; g.fillRect(0, 0, 128, 256);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) {
+      if (rand() > density || (y === 15 && x === 0)) continue;
+      g.fillStyle = colors[(rand() * colors.length) | 0];
+      g.globalAlpha = 0.35 + rand() * 0.65;
+      g.fillRect(x * 16 + 3, y * 16 + 4, 10, 8);
+    }
+  }, true);
+}
+// Map a wall-sized UV onto a tower so windows keep one size on every building.
+export function windowUv(geo, w, h, shift = 0) {
+  const g = geo.index ? geo.toNonIndexed() : geo, uv = g.attributes.uv, nrm = g.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    if (Math.abs(nrm.getY(i)) > 0.6) uv.setXY(i, 0.02, 0.01);
+    else uv.setXY(i, Math.round((w / 14) * 8) / 8 * uv.getX(i) + Math.round(shift * 8) / 8, Math.round((h / 44) * 16) / 16 * uv.getY(i) + 1 / 16 * Math.round(shift * 64));
+  }
+  return g;
+}
+
+// ---- trains --------------------------------------------------------------------------------
+const CAR = 13.4;
+function carGeometry(nose) {
+  const body = createBatch(), m = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
+  const hull = new T.CylinderGeometry(2.05, 2.05, nose ? 9 : 12.6, 10).rotateX(Math.PI / 2);
+  hull.scale(1, 1.02, 1);
+  body.add('body', hull, m(0, 2.5, nose ? 1.8 : 0), '#dfe9f5');
+  body.add('body', new T.BoxGeometry(3.6, 0.8, nose ? 10 : 12), m(0, 0.6, nose ? 1.2 : 0), '#27344d');
+  if (nose) {
+    body.add('body', new T.CylinderGeometry(0.5, 2.05, 5.4, 10).rotateX(-Math.PI / 2).translate(0, -0.25, 0), m(0, 2.5, -5.4), '#dfe9f5');
+    body.add('glow', new T.BoxGeometry(1.7, 0.42, 0.5), m(0, 1.5, -8), '#ffffff');
+    body.add('glow', new T.BoxGeometry(2.5, 0.8, 2), m(0, 3.45, -4.6), '#9fefff');
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < (nose ? 4 : 6); i++) body.add('glow', new T.BoxGeometry(0.16, 0.85, 1.3), m(s * 2.02, 2.95, (nose ? -0.9 : -5) + i * 2), '#ffe6b0');
+    body.add('glow', new T.BoxGeometry(0.2, 0.2, nose ? 9 : 12.4), m(s * 2, 1.35, nose ? 1.8 : 0), '#54eaff');
+  }
+  return body.merge();
+}
+
+// Trains keep their own distance along a line, ease in and out of stops, and hold back behind the one ahead.
+export function createTrains(quality) {
+  const trains = [];
+  const plan = quality > 0.8 ? { grand: 6, meridian: 4 } : { grand: 4, meridian: 2 };
+  for (const l of LINES) {
+    if (!l.closed) { trains.push({ line: l, lane: 0, dir: 1, s: l.length * 0.4, v: 0, dwell: 0, next: null, cars: 4 }); continue; }
+    const n = plan[l.name];
+    for (let i = 0; i < n; i++) trains.push({ line: l, lane: i % 2 ? -2.7 : 2.7, dir: i % 2 ? -1 : 1, s: ((Math.floor(i / 2) + (i % 2) * 0.35) / Math.ceil(n / 2)) * l.length + 20, v: 0, dwell: 0, next: null, cars: 5 });
+  }
+  const TOP = 42, ACC = 9;
+  const gap = (t, to) => { const L = t.line.length, d = (to - t.s) * t.dir; return t.line.closed ? ((d % L) + L) % L : d; };
+  function pickStop(t) {
+    if (!t.line.closed) { t.next = t.dir > 0 ? t.line.length - 34 : 34; return; }
+    let best = null, bd = Infinity;
+    for (const s of t.line.stops) { const d = gap(t, s); if (d > 1 && d < bd) { bd = d; best = s; } }
+    t.next = best;
+  }
+  trains.forEach(pickStop);
+  function step(dt) {
+    for (const t of trains) {
+      if (t.dwell > 0) {
+        t.dwell -= dt;
+        if (t.dwell <= 0) { if (!t.line.closed) t.dir *= -1; pickStop(t); }
+        continue;
+      }
+      const left = gap(t, t.next), d = left > t.line.length - 2 && t.line.closed ? 0 : left;
+      let room = Infinity;
+      for (const o of trains) if (o !== t && o.line === t.line && o.lane === t.lane && t.line.closed) room = Math.min(room, gap(t, o.s) - o.cars * CAR - 30);
+      const want = Math.min(TOP, Math.sqrt(2 * ACC * 0.8 * Math.max(0, Math.min(d, room))) + (room > 1 ? 0.25 : 0));
+      t.v = want > t.v ? Math.min(want, t.v + ACC * dt) : want;
+      const move = Math.min(t.v * dt, d);
+      t.s += move * t.dir;
+      if (t.line.closed) t.s = ((t.s % t.line.length) + t.line.length) % t.line.length;
+      if (d - move < 0.05) { t.v = 0; t.dwell = 5; }
+    }
+  }
+  const cars = trains.reduce((n, t) => n + t.cars, 0), noses = trains.length * 2;
+  const mid = carGeometry(false), end = carGeometry(true), f = newFrame(), m = new T.Matrix4(), z = V(), p = V();
+  // A view draws every train under one parent; `press` flattens track height for the globe seen from space.
+  function view(press = 1, scale = 1, shadows = false) {
+    const group = new T.Group();
+    const body = new T.MeshLambertMaterial({ vertexColors: true }), glow = new T.MeshBasicMaterial({ vertexColors: true });
+    const make = (geo, mat, n) => { const i = new T.InstancedMesh(geo, mat, n); i.frustumCulled = false; group.add(i); return i; };
+    const M = [make(mid.body, body, cars - noses), make(mid.glow, glow, cars - noses)], E = [make(end.body, body, noses), make(end.glow, glow, noses)];
+    if (shadows) M[0].castShadow = E[0].castShadow = true;
+    group.userData.place = () => {
+      let a = 0, b = 0;
+      for (const t of trains) for (let i = 0; i < t.cars; i++) {
+        const back = i === t.cars - 1, s = t.s + (((t.cars - 1) / 2 - i) * CAR) * scale * t.dir;
+        t.line.frame(s, f);
+        z.copy(f.t).multiplyScalar(-t.dir * (back ? -1 : 1)); // the nose of the last car points backwards
+        p.crossVectors(f.n, z);
+        m.makeBasis(p, f.n, z);
+        for (let k = 0; k < 12; k++) if (k % 4 !== 3) m.elements[k] *= scale;
+        m.setPosition(p.copy(f.n).multiplyScalar(R + (f.h + 0.9) * press).addScaledVector(f.side, t.lane));
+        if (i === 0 || back) { E[0].setMatrixAt(b, m); E[1].setMatrixAt(b++, m); } else { M[0].setMatrixAt(a, m); M[1].setMatrixAt(a++, m); }
+      }
+      for (const i of [...M, ...E]) i.instanceMatrix.needsUpdate = true;
+    };
+    group.userData.place();
+    return group;
+  }
+  return { trains, step, view };
+}
+
+// A curved ground sheet for a city, painted on canvas: roads, plazas, building plots.
+export function groundSheet(site, paint, size) {
+  const S = 1024, k = S / (site.radius * 2);
+  const make = (lights) => canvasTexture(S, S, (g) => { g.translate(S / 2, S / 2); g.scale(k, k); paint(g, lights); });
+  const rings = 14, seg = 56, pos = [], uv = [], idx = [], d = V(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 1, 0));
+  q.copy(site.quat);
+  for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
+    const r = (i / rings) * site.radius, a = (j / seg) * Math.PI * 2, x = Math.cos(a) * r, zz = Math.sin(a) * r;
+    d.set(x ? (x / r) * Math.sin(r / R) : 0, Math.cos(r / R), r ? (zz / r) * Math.sin(r / R) : 0).applyQuaternion(q).multiplyScalar(R + size);
+    pos.push(d.x, d.y, d.z);
+    uv.push(0.5 + x / (site.radius * 2), 0.5 - zz / (site.radius * 2));
+    if (i < rings && j < seg) { const a0 = i * (seg + 1) + j, b0 = a0 + seg + 1; idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const material = new T.MeshLambertMaterial({ map: make(false), emissive: '#ffffff', emissiveMap: make(true), transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  return { geometry: g, material };
+}

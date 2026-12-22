@@ -2,6 +2,8 @@
 // Orbital elements live on each portfolio location (app.js); this module only turns them into 3D.
 import * as T from '../vendor/three.min.js';
 import { NOISE, FULLSCREEN_VERT } from './glsl.js';
+import { LAYOUT_GLSL } from './innovation-layout.js';
+import { createGlobeWorld } from './innovation-prime.js';
 
 export const ORBIT_SCALE = 2;      // world units per orbit-map unit
 export const SUN_RADIUS = 190;
@@ -11,7 +13,7 @@ const PLANET_SCALE = 0.95;         // planet radius per unit of location.size
 export const PLANET_LOOK = {
   about: { kind: 0, atmosphere: '#5fe6ff', cloud: 0.85, tilt: 0.41, incline: 0.03, node: 0.4 },
   skills: { kind: 1, atmosphere: '#b07bff', cloud: 0.22, tilt: 0.2, incline: -0.06, node: 1.9 },
-  projects: { kind: 2, atmosphere: '#49b8ff', cloud: 0.35, tilt: 0.12, incline: 0.045, node: 3.1, tech: true },
+  projects: { kind: 2, atmosphere: '#49b8ff', cloud: 0.16, tilt: 0.12, incline: 0.045, node: 3.1, tech: true, world: true },
   learning: { kind: 3, atmosphere: '#9dff8a', cloud: 0.6, tilt: 0.5, incline: -0.05, node: 4.4, moon: true },
   leadership: { kind: 4, atmosphere: '#ffd27a', cloud: 0, tilt: 0.42, incline: 0.07, node: 5.3, ring: true },
   career: { kind: 5, atmosphere: '#ff8a5c', cloud: 0.18, tilt: 0.3, incline: -0.04, node: 0.9 },
@@ -35,10 +37,12 @@ vec2 cells(vec3 p){
   }
   return sqrt(vec2(a, b));
 }
+float warp;
+${LAYOUT_GLSL}
 void main(){
   vec3 p = dirFromUv(vUv); float lat = abs(p.y);
   vec3 col = vec3(0.), em = vec3(0.); float h = .5;
-  float warp = fbm(p * 3. + 11.);
+  warp = fbm(p * 3. + 11.);
   if (uKind < .5) {                       // ocean world
     float n = fbm(p * 2.1 + warp * .9 + 3.);
     float land = smoothstep(.505, .525, n);
@@ -58,19 +62,21 @@ void main(){
     col *= 1. - edge * .55; h = n * .6 + c.x * .5 - edge * .25;
     em = vec3(.35,.95,1.) * edge * .95 + vec3(.95,.45,1.) * fine * .42 * smoothstep(.45, .6, n);
   } else if (uKind < 2.5) {               // metropolis world
-    float n = fbm(p * 2.4 + warp * .7 + 9.);
-    float land = smoothstep(.47, .5, n);
-    col = mix(vec3(.02,.09,.32), vec3(.09,.24,.5), smoothstep(.3, .48, n));
-    col = mix(col, mix(vec3(.17,.27,.42), vec3(.42,.58,.74), smoothstep(.5, .7, n)), land);
-    vec2 g = vUv * vec2(96., 48.); vec2 gf = abs(fract(g) - .5);
-    float street = smoothstep(.44, .49, max(gf.x, gf.y));
+    // Land, bays and city glow follow innovation-layout.js; the railway and buildings are real geometry on top.
+    float n = fbm(p * 2.4 + warp * .7 + 9.), city = ipCity(p), bay = ipBay(p) * (1. - city);
+    float land = max(smoothstep(.44, .47, n), city) * (1. - bay);
+    col = mix(vec3(.012,.07,.2), vec3(.04,.24,.42), max(smoothstep(.3, .45, n), bay * .8));
+    vec3 soil = mix(vec3(.1,.2,.27), vec3(.17,.33,.34), smoothstep(.45, .6, n));
+    soil = mix(soil, vec3(.36,.45,.55), smoothstep(.6, .74, n + warp * .06));
+    col = mix(col, soil, land);
+    float shore = land * (1. - smoothstep(.47, .5, n)) * (1. - city);
+    col = mix(col, vec3(.3,.42,.46), shore * .6);
     vec2 b = vUv * vec2(520., 260.);
-    float dense = smoothstep(.5, .66, n + noise3(p * 9.) * .16);
-    float lit = step(.58, hash13(vec3(floor(b), 3.))) * step(lat, .93);
-    col = mix(col, vec3(.6,.8,.95), street * land * .25);
-    h = land * (.45 + lit * dense * .3);
-    em = mix(vec3(.25,.9,1.), vec3(1.,.82,.5), step(.55, hash13(vec3(floor(b * .25), 1.)))) * lit * dense * land;
-    em += vec3(.1,.75,1.) * street * land * .55;
+    float lit = step(.8, hash13(vec3(floor(b), 3.))) * step(lat, .93);
+    float dense = smoothstep(.56, .68, n + noise3(p * 9.) * .16) * (1. - city);
+    h = land * (.4 + n * .5);
+    em = mix(vec3(.25,.8,1.), vec3(1.,.82,.5), step(.55, hash13(vec3(floor(b * .25), 1.)))) * lit * dense * land * .34;
+    em += vec3(.1,.55,.8) * shore * .16;
   } else if (uKind < 3.5) {               // jungle proving ground
     float n = fbm(p * 3. + warp * 1.1 + 21.), r = abs(fbm(p * 4.2 + warp + 5.) - .47);
     col = mix(vec3(.07,.24,.1), vec3(.38,.6,.24), smoothstep(.32, .68, n));
@@ -224,7 +230,7 @@ export function orbitPoint(loc, angle, out) {
   return out.applyAxisAngle(_axis.set(Math.cos(look.node), 0, Math.sin(look.node)), look.incline);
 }
 
-export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
+export function createSolarSystem(renderer, locations, { quality = 1, getStations } = {}) {
   const scene = new T.Scene();
   const texW = quality > 0.8 ? 2048 : 1024;
   const glow = glowTexture();
@@ -302,6 +308,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
     const spinners = [];
     if (look.ring) tilt.add(makeRing(radius, uniforms));
     if (look.tech) spinners.push(...makeTech(tilt, radius));
+    const world = look.world ? createGlobeWorld({ surface, tilt, pos: group.position, radius, glow, quality, stations: () => getStations(loc.id) }) : null;
     if (look.moon) spinners.push(makeMoon(group, radius));
     scene.add(group);
 
@@ -315,7 +322,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
     orbit.frustumCulled = false;
     scene.add(orbit);
 
-    const planet = { id: loc.id, loc, look, radius, group, surface, orbit, uniforms, atmo: atmoUniforms, spinners, ringMesh: tilt, pos: group.position, delta: new T.Vector3(), spin: (Math.PI * 2) / (loc.rotDuration * 3), ready: false };
+    const planet = { id: loc.id, loc, look, radius, group, surface, orbit, uniforms, atmo: atmoUniforms, spinners, world, ringMesh: tilt, pos: group.position, delta: new T.Vector3(), spin: (Math.PI * 2) / (loc.rotDuration * 3), ready: false };
     if (look.ring) uniforms.uRingN.value.set(0, 1, 0).applyEuler(tilt.rotation);
     return planet;
   });
@@ -339,6 +346,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
         p.surface.rotation.y += p.spin * dt;
         p.uniforms.uCloudShift.value += dt * 0.0012;
         for (const s of p.spinners) s.obj.rotation[s.axis] += s.rate * dt;
+        if (p.world) p.world.update(dt, time, camera);
       }
       sunMat.uniforms.uTime.value = time;
       starMat.uniforms.uTime.value = time;
@@ -368,7 +376,7 @@ function makeRing(radius, planetUniforms) {
 
 function makeTech(parent, radius) {
   const out = [];
-  const ringMat = new T.MeshBasicMaterial({ color: '#55dcff', transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
+  const ringMat = new T.MeshBasicMaterial({ color: '#55dcff', transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false });
   [[1.42, 0.35, 0.05], [1.58, -0.5, -0.035]].forEach(([k, tilt, rate]) => {
     const holder = new T.Group();
     holder.rotation.x = tilt;

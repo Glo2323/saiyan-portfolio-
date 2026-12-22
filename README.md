@@ -222,7 +222,7 @@ When you change `app.js`, `styles.css`, or the `space/` modules, bump the cache-
 
 - GitHub: [@Glo2323](https://github.com/Glo2323)
 - LinkedIn: [messie-rutayomba](https://www.linkedin.com/in/messie-rutayomba/)
-- Location: Corinth, Texas
+
 
 ---
 

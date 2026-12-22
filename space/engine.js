@@ -5,8 +5,9 @@ import { createSolarSystem, SUN_RADIUS } from './solar-system.js';
 import { createSaiyan } from './saiyan.js';
 import { createTrail, createSparks, createSpeedDust, createVeil } from './effects.js';
 import { createFlight, createChaseCamera, SPACE_TUNING, INTERIOR_TUNING, damp, clamp, wrapAngle } from './flight.js';
-import { createInterior, interiorTheme, BOUNDS, CEILING } from './interiors.js';
+import { interiorTheme } from './interiors.js';
 import { createInnovationPrime } from './innovation-prime.js';
+import { createThemedWorld, buildStep } from './themed-world.js';
 import { createPowerup } from './powerup.js';
 import { createAudio } from './audio.js';
 import { patchScene } from './surge.js';
@@ -15,7 +16,8 @@ const ENTER_AT = 1.16;      // planet radii: atmosphere entry, always
 const DIVE_FROM = 1.42;     // planet radii: entry when heading in fast
 const DIVE_TO = 1.045;      // planet radii: the dive never goes deeper than this
 const APPROACH_AT = 2.8;    // planet radii: approach zone
-const WARP = 1150;
+const WARP = 1150;         // autopilot between planets
+const TOUR_MAX = 420;      // autopilot between places on a planet: always gentler than the flight between planets
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export function createSpace({ canvas, locations, characterConfig, getStations, still, on, settings }) {
@@ -50,7 +52,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   const interiors = new Map();
   const S = {
     phase: 'space',          // space | entering | inside | exiting
-    t: 0, planet: null, interior: null, auto: null, near: null, board: null, blocked: null,
+    t: 0, planet: null, interior: null, auto: null, tour: null, near: null, board: null, blocked: null,
     ov: 0, ovTarget: 0, ovCam: { x: 0, z: 0, h: 4000 }, ovFree: false, next: null, palette: ['#fff'],
     veil: 0, w: 1, h: 1, offX: 0, offY: 0, offTX: 0, offTY: 0, arriving: 0, time: 0, target: null, warned: false,
   };
@@ -66,8 +68,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
   function prepare(id) {
     if (!interiors.has(id)) {
-      const p = solar.byId(id), make = p.world ? createInnovationPrime : createInterior;
-      const it = make(id, getStations(id), locations.indexOf(p.loc), quality, p.uniforms);
+      const p = solar.byId(id), make = p.world ? createInnovationPrime : createThemedWorld;
+      const it = make(id, getStations(id), quality, p.uniforms);
       interiors.set(id, it);
       patchScene(it.scene);
       const compiled = renderer.compileAsync ? renderer.compileAsync(it.scene, camera).catch(() => {}) : Promise.resolve();
@@ -130,13 +132,13 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     S.auto = null;
     mount(it.scene);
     power.enter(it);
-    if (it.travel) {
-      // Round world: come out of the clouds above the same ground seen from space.
+    {
+      // Come out of the clouds above the ground seen from space (Innovation Prime), or facing every place at once.
       const back = S.planet.surface.getWorldQuaternion(q1).invert();
       it.arrive(S.dive.byAuto ? null : v1.copy(flight.pos).sub(S.planet.pos).normalize().applyQuaternion(back), v2.copy(flight.dir).applyQuaternion(back));
       flight.pos.set(0, it.entryHeight, 0);
-    } else flight.pos.set(0, 78, 158);
-    chase.reframe(flight, Math.PI, it.travel ? -0.8 : -0.4);
+    }
+    chase.reframe(flight, Math.PI, -0.8);
     flight.speed = 56;
     flight.lift = 0;
     chase.zoom = clamp(chase.zoom, 0.7, 1.8);
@@ -145,6 +147,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   }
   function beginExit() {
     if (S.phase !== 'inside') return;
+    cancelTour();
     power.settleNow();
     S.phase = 'exiting';
     S.t = 0;
@@ -158,13 +161,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     mount(solar.scene);
     power.enter(null);
     const it = S.interior;
-    if (it.travel) { // leave above the same ground
-      it.normal(v3).applyQuaternion(p.surface.getWorldQuaternion(q1));
-      flight.pos.copy(p.pos).addScaledVector(v3, p.radius * 1.85);
-    } else {
-      outward(p, v3);
-      flight.pos.copy(p.pos).addScaledVector(v3, p.radius * 1.85);
-    }
+    it.normal(v3).applyQuaternion(p.surface.getWorldQuaternion(q1)); // leave above the same ground
+    flight.pos.copy(p.pos).addScaledVector(v3, p.radius * 1.85);
     chase.reframe(flight, Math.atan2(v3.x, v3.z), Math.asin(clamp(v3.y, -0.95, 0.95)));
     flight.lift = 0;
     trail.reset(flight.pos);
@@ -197,6 +195,68 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     S.auto = null;
     on.autopilot('cancel', id);
   }
+  // ---- autopilot on a planet: fly to one of its places --------------------------------------
+  function startTour(index) {
+    const it = S.interior, i = it.boards.findIndex((b) => b.index === index);
+    if (i < 0) return false;
+    power.settleNow();
+    const path = it.pathTo(i, flight.pos.y, camera.aspect < 0.9 ? 58 : 38), length = path[path.length - 1].at;
+    S.arriving = 0;
+    S.tour = { i, index, id: S.planet.id, path, length, at: 0, seg: 0, t: 0, phase: 'fly', top: clamp(length / 5.5, 45, TOUR_MAX) };
+    flight.look.yaw = flight.look.pitch = 0;
+    saiyan.burst();
+    on.tour('start', S.planet.id, index);
+    return true;
+  }
+  function cancelTour(done = false) {
+    const t = S.tour;
+    if (!t) return;
+    S.tour = null;
+    on.tour(done ? 'arrive' : 'cancel', t.id, t.index);
+  }
+  // The point a given distance along the path, in the character's frame.
+  function alongTour(t, d, out) {
+    const P = t.path;
+    let k = t.seg;
+    while (k < P.length - 2 && P[k + 1].at < d) k++;
+    const a = P[k], b = P[k + 1], u = clamp((d - a.at) / (b.at - a.at || 1), 0, 1);
+    return S.interior.place(v1.copy(a.dir).lerp(b.dir, u).normalize(), a.h + (b.h - a.h) * u, out);
+  }
+  function stepTour(dt, input) {
+    const t = S.tour;
+    t.t += dt;
+    const manual = input.thrust > 0.2 || input.brake > 0.2 || Math.abs(input.climb) > 0.2 || Math.abs(input.turn) > 0.3;
+    if (manual && t.t > 0.25) { cancelTour(); return input; }
+    Object.assign(drive, noInput);
+    if (t.phase === 'fly') {
+      const left = t.length - t.at, want = Math.min(t.top, 40 + t.t * t.top * 0.9, left * 1.15 + 3);
+      t.warp = want;
+      // progress is the closest point of the path, so the braking distance is always the real one
+      let best = Infinity, near = t.at;
+      for (let d = t.at; d <= Math.min(t.length, t.at + 14); d += 0.5) { const gap = alongTour(t, d, heading).distanceToSquared(flight.pos); if (gap < best) { best = gap; near = d; } }
+      t.at = near;
+      while (t.seg < t.path.length - 2 && t.path[t.seg + 1].at < t.at) t.seg++;
+      alongTour(t, Math.min(t.length, t.at + Math.max(5, flight.speed * 0.3)), heading).sub(flight.pos);
+      if (left < 1.6 || t.t > 40) { t.phase = 'settle'; t.t = 0.3; t.warp = 0; }
+      else {
+        if (left > 5) turnTo(heading.normalize(), dt, 0.16);
+        drive.thrust = 1; drive.boost = t.top > 90 && left > 60;
+      }
+    } else {
+      // hover in front of the display and turn to face it
+      drive.brake = 1;
+      heading.copy(S.interior.boards[t.i].center).sub(flight.pos).normalize();
+      turnTo(heading, dt, 0.25);
+      if (t.t > 1.3) cancelTour(true);
+    }
+    return drive;
+  }
+  function turnTo(dir, dt, ease) {
+    const k = 1 - Math.exp(-dt / ease);
+    flight.aimYaw = wrapAngle(flight.aimYaw + wrapAngle(Math.atan2(dir.x, dir.z) - flight.aimYaw) * k);
+    flight.aimPitch += (Math.asin(clamp(dir.y, -1, 1)) - flight.aimPitch) * k;
+  }
+
   // Direction to a moving target that bends around the sun and any planet in the way.
   function steer(target, out) {
     out.copy(target.pos).sub(flight.pos);
@@ -319,18 +379,19 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   function stepInside(dt, input) {
     const it = S.interior;
     let use = input;
-    if (S.arriving > 0) {
+    if (S.tour) use = stepTour(dt, input);
+    else if (S.arriving > 0) {
       S.arriving -= dt;
       const busy = input.thrust || input.brake || input.climb || input.turn;
       if (busy) S.arriving = 0; else {
         use = Object.assign(drive, noInput, { thrust: smooth(0, 1.2, S.arriving) * 0.95 });
-        flight.aimPitch = damp(flight.aimPitch, flight.pos.y > (it.glide || 24) ? -0.42 : it.glide ? -0.92 : -0.03, dt, 0.5);
+        flight.aimPitch = damp(flight.aimPitch, flight.pos.y > it.glide ? -0.42 : -0.92, dt, 0.5);
       }
     }
-    const pace = it.tuning ? it.tuning(INTERIOR_TUNING, flight.pos.y) : INTERIOR_TUNING;
-    flight.step(dt, use, { tuning: pace, limit: pace.boost });
+    const pace = it.tuning(INTERIOR_TUNING, flight.pos.y), warp = S.tour ? S.tour.warp : 0;
+    flight.step(dt, use, { tuning: pace, limit: warp || pace.boost, warp });
     const p = flight.pos;
-    if (it.collide) it.collide(p);
+    it.collide(p);
     for (let pass = 0; pass < 2; pass++) for (const c of it.colliders) {
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.8;
       if (d >= r || p.y > c.top + 1) continue;
@@ -340,12 +401,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     const floor = it.floorAt(p.x, p.z) + 1.25;
     // Skim along the ground without touching the view, so looking down at it never fights the player.
     if (p.y < floor) { p.y = floor; if (flight.dir.y < 0) { flight.dir.y *= 0.2; flight.dir.normalize(); } if (flight.lift < 0) flight.lift = 0; }
-    if (it.travel) roll(it);
-    else {
-      const r = Math.hypot(p.x, p.z);
-      if (r > BOUNDS) { p.x *= BOUNDS / r; p.z *= BOUNDS / r; }
-    }
-    if (p.y > (it.ceiling || CEILING)) beginExit();
+    roll(it);
+    if (p.y > it.ceiling) beginExit();
     S.board = it.near(p);
   }
 
@@ -378,9 +435,9 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     } else {
       const end = quick ? 0.45 : 1.15;
       flight.aimPitch = damp(flight.aimPitch, 1.05, dt, 0.35);
-      const pace = S.interior.tuning ? S.interior.tuning(INTERIOR_TUNING, flight.pos.y) : INTERIOR_TUNING;
+      const pace = S.interior.tuning(INTERIOR_TUNING, flight.pos.y);
       flight.step(dt, Object.assign(drive, noInput, { thrust: 1, boost: true }), { tuning: pace, limit: pace.boost });
-      if (S.interior.travel) roll(S.interior);
+      roll(S.interior);
       S.veil = smooth(0, end * 0.85, S.t);
       if (S.t >= end) returnToSpace();
     }
@@ -419,10 +476,11 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
     start(id) {
       solar.track(); placeNear(id, 2.55, true);
-      // Build the largest world in small steps while the visitor settles in, so flying there never hitches.
+      // Build the worlds in small steps, the largest first, while the visitor settles in, so flying there never hitches.
       const idle = window.requestIdleCallback || ((fn) => window.setTimeout(fn, 60));
-      const p = solar.planets.find((q) => q.world);
-      const next = () => { if (p.world.buildStep()) idle(next, { timeout: 1500 }); else prepare(p.id); };
+      const p = solar.planets.find((q) => q.world), rest = solar.planets.filter((q) => !q.world);
+      const more = () => { while (rest.length && !buildStep(rest[0].id, () => getStations(rest[0].id), quality)) rest.shift(); if (rest.length) idle(more, { timeout: 1500 }); };
+      const next = () => { if (p.world.buildStep()) idle(next, { timeout: 1500 }); else { prepare(p.id); idle(more, { timeout: 1500 }); } };
       window.setTimeout(() => idle(next, { timeout: 1500 }), 1200);
     },
     applyForm(profile, id) {
@@ -434,7 +492,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     },
     // Begin a transformation. Hands-on flight pauses for it; autopilot, planet entry and the overview do not.
     transform(id, profile) {
-      const free = !!S.auto || api.busy || S.ov > 0 || S.ovTarget === 1;
+      const free = !!S.auto || !!S.tour || api.busy || S.ov > 0 || S.ovTarget === 1;
       if (S.arriving > 0) S.arriving = 0;
       power.start(id, profile, { free });
       if (power.fx() && id !== 'base') saiyan.ahead(profile);
@@ -448,6 +506,9 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       return true;
     },
     cancelAuto,
+    // Fly to a place on the planet you are in; `index` is its section on the page.
+    flyTo(index) { return S.phase === 'inside' && S.ovTarget === 0 && startTour(index); },
+    cancelTour: () => cancelTour(),
     leave() { beginExit(); },
     enterNear() { if (S.phase === 'space' && S.near && !S.auto) { S.blocked = null; startAuto(S.near.id, 0.1); } },
 
@@ -543,7 +604,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
         look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
       });
 
-      chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, ground: S.interior ? flight.pos.y - S.interior.floorAt(flight.pos.x, flight.pos.z) : Infinity, shoulder: S.phase === 'inside' && S.board ? 2.7 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });
+      chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, ground: S.interior ? flight.pos.y - S.interior.floorAt(flight.pos.x, flight.pos.z) : Infinity, shoulder: S.phase === 'inside' && S.board && !S.tour ? 2.7 * Math.min(1, camera.aspect / 1.3) ** 2 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });
       if (S.interior) camera.position.y = Math.max(camera.position.y, S.interior.floorAt(camera.position.x, camera.position.z) + 0.6);
       if (S.ov === 0) power.shoot(real);
       saiyan.root.visible = S.ov < 0.6 && camera.position.distanceTo(flight.pos) > 1.5;

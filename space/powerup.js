@@ -206,8 +206,8 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     }
     dPos.needsUpdate = true;
     const th = interior.theme;
-    dU.uDust.value.set(th.ground[1]).lerp(v2c.set(th.horizon), 0.4).lerp(v2c.set('#d8cdb8'), 0.4);
-    rockMat.color.set(th.ground[0]).lerp(v2c.set('#9a9088'), 0.35);
+    dU.uDust.value.set(th.ground).lerp(v2c.set(th.horizon), 0.4).lerp(v2c.set('#d8cdb8'), 0.4);
+    rockMat.color.set(th.ground).lerp(v2c.set('#9a9088'), 0.35);
     rock.forEach((k, i) => {
       const an = Math.random() * 6.283, r = 1.8 + Math.random() * 11;
       k.x = Math.cos(an) * r; k.z = Math.sin(an) * r; k.base = groundY(ox + k.x, oz + k.z) - E.origin.y; k.y = k.base;

@@ -2,12 +2,13 @@
 // three cities. One painting feeds the planet seen from space, the ground you fly over, and building placement.
 // Map coordinates are units along the ground from Transfer Station: x east, z south.
 import * as T from '../vendor/three.min.js';
-import { R, SITES, REGION } from './innovation-layout.js';
+import { R, HUB, REGION } from './innovation-layout.js';
 
-const tau = Math.PI * 2, hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+const tau = Math.PI * 2;
+export const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 // Subdivide an outline and nudge the points, so straight strokes become natural shores.
-function coast(points, rough, seed) {
+export function coast(points, rough, seed, meander = true) {
   let p = points;
   for (let pass = 0, amp = rough; pass < 5; pass++, amp *= 0.55) {
     const out = [];
@@ -17,6 +18,7 @@ function coast(points, rough, seed) {
     });
     p = out;
   }
+  if (!meander) return p;
   // north and south of the centres the rivers and shores meander instead of running straight
   return p.map(([x, z]) => { const k = Math.min(1, Math.max(0, (Math.abs(z + 20) - 230) / 260)); return [x + k * (46 * Math.sin(z / 118 + 0.6) + 22 * Math.sin(z / 51 + x / 400)), z + k * 14 * Math.sin(x / 63)]; });
 }
@@ -45,11 +47,11 @@ for (let z = -520; z < 130; z += 26) { PIERS.push([-604, z, 30, 9, 0]); if (hash
 for (let i = 0; i < 9; i++) PIERS.push([-470 + i * 1.5, 548 + i * 23, 46, 13, 0.15]);
 for (let i = 0; i < 6; i++) PIERS.push([-150 + i * 40, 250, 9, 26, 0]);
 
-const path = (g, p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
-const inside = (g, p, fn) => { g.save(); path(g, p); g.clip(); fn(); g.restore(); };
+export const path = (g, p) => { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
+export const inside = (g, p, fn) => { g.save(); path(g, p); g.clip(); fn(); g.restore(); };
 const parks = (g) => { for (const [x, z, w, h, a] of PARKS) { g.save(); g.translate(x, z); g.rotate(-a); g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 8); g.fill(); g.restore(); } };
 const piers = (g) => { for (const [x, z, w, h, a] of PIERS) { g.save(); g.translate(x, z); g.rotate(a); g.fillRect(-w / 2, -h / 2, w, h); g.restore(); } };
-function canvas(size, draw) {
+export function canvas(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d', { willReadFrequently: size <= 1024 });
@@ -57,7 +59,7 @@ function canvas(size, draw) {
   draw(g);
   return { c, g };
 }
-function texture(c) {
+export function texture(c) {
   const t = new T.CanvasTexture(c);
   t.anisotropy = 8;
   t.flipY = false;
@@ -116,9 +118,10 @@ export const districtAt = (x, z) => DISTRICTS.find((d) => x > d.x[0] && x < d.x[
 export const BLOCK = 23; // street spacing
 
 // GLSL: ipMap(p) turns a direction on the planet into map coordinates; ipUv(m) into texture coordinates.
-const H = SITES['transfer-station'], g = (v) => `vec3(${v.toArray().map((n) => n.toFixed(6)).join(',')})`;
-export const MAP_GLSL = /* glsl */`
+const H = HUB, g = (v) => `vec3(${v.toArray().map((n) => n.toFixed(6)).join(',')})`;
+export const mapGlsl = (districts) => /* glsl */`
 vec2 ipMap(vec3 p){ if (dot(p, ${g(H.n)}) < .2) return vec2(1e5); vec2 q = vec2(dot(p, ${g(H.x)}), dot(p, ${g(H.z)})); float r = length(q); return r < 1e-6 ? vec2(0.) : q / r * asin(min(r, 1.)) * ${R.toFixed(1)}; }
 vec2 ipUv(vec2 m){ return m / ${(2 * W).toFixed(1)} + .5; }
-float ipAngle(vec2 m){ return ${DISTRICTS.map((d) => `(m.x > ${d.x[0].toFixed(1)} && m.x < ${d.x[1].toFixed(1)} && m.y > ${d.z[0].toFixed(1)} && m.y < ${d.z[1].toFixed(1)}) ? ${d.angle.toFixed(3)} : `).join('')}0.; }
+float ipAngle(vec2 m){ return ${districts.map((d) => `(m.x > ${d.x[0].toFixed(1)} && m.x < ${d.x[1].toFixed(1)} && m.y > ${d.z[0].toFixed(1)} && m.y < ${d.z[1].toFixed(1)}) ? ${d.angle.toFixed(3)} : `).join('')}0.; }
 `;
+export const MAP_GLSL = mapGlsl(DISTRICTS);

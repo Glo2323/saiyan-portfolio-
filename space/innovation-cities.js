@@ -8,8 +8,8 @@ const tau = Math.PI * 2;
 export function random(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s & 0xffffff) / 0xffffff; }; }
 
 // Tools bound to one site: coordinates are x east, z south, heights above the ground.
-function kit(key, rand) {
-  const site = SITES[key], batch = createBatch(), colliders = [];
+export function kit(key, rand, site = SITES[key], away = railDistance) {
+  const batch = createBatch(), colliders = [];
   const M = (x, y, z, yaw) => groundMatrix(site, x, z, y, yaw);
   const put = (kind, geo, x, y, z, color, yaw = 0) => batch.add(kind, geo, M(x, y, z, yaw), color);
   const solid = (x, z, r, top) => colliders.push({ dir: groundDir(site, x, z), r, top });
@@ -27,15 +27,15 @@ function kit(key, rand) {
     solid(x, z, Math.max(w, depth) * (sides === 4 ? 0.62 : 0.52), h);
     return y;
   }
-  return { key, site, batch, colliders, M, put, solid, tower, rand, add: batch.add, clear: (x, z) => railDistance(groundDir(site, x, z)) };
+  return { key, site, batch, colliders, M, put, solid, tower, rand, add: batch.add, clear: (x, z) => away(groundDir(site, x, z)) };
 }
 
 // Group standing on the site, for parts that move.
-function stand(k, x, z, y = 0) { const g = new T.Group(); k.M(x, y, z).decompose(g.position, g.quaternion, g.scale); return g; }
-const basic = (color, opacity = 1) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: T.DoubleSide, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending });
+export function stand(k, x, z, y = 0) { const g = new T.Group(); k.M(x, y, z).decompose(g.position, g.quaternion, g.scale); return g; }
+export const basic = (color, opacity = 1) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: T.DoubleSide, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending });
 
 // A lit band of moving text wrapped around a tower.
-function ticker(text, color, r, h) {
+export function ticker(text, color, r, h) {
   const tex = canvasTexture(2048, 96, (g, w, hh) => {
     g.fillStyle = '#050b18'; g.fillRect(0, 0, w, hh);
     g.fillStyle = color; g.fillRect(0, 0, w, 5); g.fillRect(0, hh - 5, w, 5);
@@ -278,9 +278,9 @@ export function buildSite(key, index) {
 }
 
 // ---- street plans, painted on each city's ground sheet ---------------------------------------
-const line2 = (g, x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-const circle = (g, r, x = 0, y = 0) => { g.beginPath(); g.arc(x, y, r, 0, tau); g.stroke(); };
-const fade = (g, r, color, inner = 0.8) => { const f = g.createRadialGradient(0, 0, r * inner, 0, 0, r); f.addColorStop(0, color); f.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); g.fillStyle = f; g.fillRect(-r, -r, r * 2, r * 2); };
+export const line2 = (g, x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+export const circle = (g, r, x = 0, y = 0) => { g.beginPath(); g.arc(x, y, r, 0, tau); g.stroke(); };
+export const fade = (g, r, color, inner = 0.8) => { const f = g.createRadialGradient(0, 0, r * inner, 0, 0, r); f.addColorStop(0, color); f.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); g.fillStyle = f; g.fillRect(-r, -r, r * 2, r * 2); };
 export const STREETS = {
   'ledger-city'(g, lights) {
     const R0 = 104;

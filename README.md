@@ -1,0 +1,233 @@
+# Saiyan Portfolio
+
+An interactive, Saiyan-themed developer portfolio for **Messie Rutayomba** — Software Developer focused on Java, DevOps, and problem solving.
+
+Instead of a static page, the portfolio is an explorable **3D solar system**. Each planet is a destination (About, Skills, Projects, Learning, Leadership, Career), you can fly freely between them, land on a planet and explore its interior, and a Scouter HUD tracks orbit, form, and mission status. A 2D world view remains as a fallback for browsers without WebGL.
+
+---
+
+## Features
+
+### 3D solar system
+- Central sun with orbiting portfolio planets on inclined elliptical paths (sun at a focus).
+- Each planet has its own orbit lane and a distinct look (surface recipe, rings, atmosphere, moons).
+- Starfield and nebula sky, baked planet surfaces, and orbit guide lines.
+- Orbit speed follows **Kepler's laws** (inner planets move faster).
+- Built with **Three.js** (vendored in `vendor/three.min.js`).
+
+### Free flight
+- Third-person flight with a chase camera: thrust, brake, turn, climb/descend, and boost.
+- Keyboard, mouse (drag to steer, right-drag to look), touch stick, and pinch zoom.
+- Flying near a planet shows a prompt; press **E** to enter its interior.
+
+### Planet interiors
+- One explorable interior per portfolio planet, generated from the existing portfolio content (single source of truth).
+- Holo-board stations display the same About / Skills / Projects / Learning / Leadership / Career content.
+- Fly around the interior or read the display; press **X** to return to space.
+
+### Galaxy Overview
+- Strategic map mode of the whole system with the explorer marker.
+- Drag to pan, scroll/pinch to zoom, and enter planets or lock travel targets.
+- Toggle with the header button or the **M** key; **Esc** exits.
+
+### Scouter console
+- Explorer profile, power level, current orbit, current form, and mission status.
+- Galaxy destination list with visited / current / locked states.
+- Quick actions: Resume, GitHub, LinkedIn, Transformations, Galaxy Overview.
+- Live **Scouter Radar** canvas showing the sun, orbit rings, planets, current location, and locked target.
+- Boot sequence and first-time **Field Guide** (reopen any time), with the "seen" flag persisted in `localStorage`.
+
+### Travel & character
+- Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
+- After landing, the character stays anchored to the planet and inherits its orbital motion.
+- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same outfit, skin, curly hair, and form profiles.
+- Seven transformable forms with distinct hair, aura, and eye colors:
+
+  | Form | Name |
+  | --- | --- |
+  | `base` | Base Form |
+  | `ssj` | Super Saiyan |
+  | `ssj2` | Super Saiyan 2 (with lightning arcs) |
+  | `ssj3` | Super Saiyan 3 |
+  | `god` | Super Saiyan God |
+  | `blue` | Super Saiyan Blue |
+  | `ui` | Ultra Instinct |
+
+### Polish
+- Form-reactive aura, rim light, speed glow, landing impact, and energy particle effects.
+- Responsive layout; the Scouter, info panel, and transform panel adapt to mobile.
+- Accessibility: semantic landmarks, ARIA labels, focus handling, dialog focus trap, and `prefers-reduced-motion` support (orbit motion freezes, animations shorten).
+- All external links open in a new tab with `rel="noopener noreferrer"`.
+- Automatic fallback: if WebGL is unavailable or the context is lost, the site continues in the 2D world view (`?view=2d`).
+
+---
+
+## Destinations
+
+| Planet | ID | Section |
+| --- | --- | --- |
+| Origin Prime | `about` | About Me / explorer profile |
+| Tech Nexus | `skills` | Skills and capabilities |
+| Innovation Prime | `projects` | Project archive |
+| Training Grounds | `learning` | Learning journey |
+| Leadership Core | `leadership` | Leadership experience |
+| Career Mission | `career` | Career goals |
+
+---
+
+## Controls
+
+### In space / interiors
+
+| Action | Input |
+| --- | --- |
+| Fly forward | `W` / `↑` |
+| Brake | `S` / `↓` |
+| Turn | `A` `D` / `←` `→` |
+| Climb / descend | `Space` / `C` (or `Q`) |
+| Boost | `Shift` |
+| Steer the view | Drag |
+| Look around | Right-drag |
+| Camera distance | Scroll / pinch |
+| Enter planet / read display | `E` or `Enter` |
+| Return to space | `X` |
+| Controls help | `H` |
+| Galaxy Overview | `M` |
+| Touch | Left stick to fly/turn/brake, drag to steer, on-screen boost |
+
+### Everywhere
+
+| Action | Input |
+| --- | --- |
+| Travel to a planet | Click a planet, or a destination in the Scouter |
+| Open the Scouter | `Scouter` button (header) |
+| Transform | Bottom-right **Saiyan Transformations** panel |
+| Close panels / guide | `Esc` |
+
+---
+
+## Tech stack
+
+- **Three.js** (vendored, no CDN) for the 3D solar system, planet interiors, and flight
+- **HTML5** single-page shell in `index.html`
+- **CSS3** theme/layout in `styles.css` and `space/space.css`
+- **Vanilla JavaScript** (ES modules) organized in `space/` and driven by `app.js`
+- **Node.js** zero-dependency static server (`server.mjs`) with gzip compression and ETag revalidation
+- **Render** deployment via `render.yaml`
+
+No framework, no bundler, no build step.
+
+---
+
+## Project structure
+
+```
+saiyan-portfolio/
+├── index.html              # Page shell: HUD, Scouter, viewport, panels, guide
+├── app.js                  # Portfolio data, UI, state, and the 2D fallback world
+├── styles.css              # Theme, layout, 2D planets, avatar, responsive rules
+├── server.mjs              # Static file server (gzip + ETag)
+├── package.json            # npm start / dev scripts
+├── render.yaml             # Render web service blueprint
+├── space/                  # 3D space experience (ES modules)
+│   ├── index.js            # Public exports
+│   ├── engine.js           # Renderer, scenes, planet entry/exit, overview camera
+│   ├── solar-system.js     # Sun, planets, orbits, sky
+│   ├── flight.js           # Flight model and chase camera
+│   ├── controls.js         # Keyboard, mouse, and touch input
+│   ├── saiyan.js           # Jointed 3D Saiyan character
+│   ├── interiors.js        # Planet interior environments and stations
+│   ├── effects.js          # Trail, sparks, speed dust, cloud veil
+│   ├── hud.js              # Planet tags, prompts, flight readout
+│   ├── glsl.js             # Shared shader helpers
+│   └── space.css           # 3D view styling
+├── vendor/
+│   ├── three.min.js        # Three.js (vendored)
+│   └── three.LICENSE.txt
+├── assets/
+│   ├── Messie_Rutayomba_Resume.html
+│   └── Messie_Rutayomba_Resume.docx
+└── README.md
+```
+
+---
+
+## Run locally
+
+Requires **Node.js 18+** (or any static file server that serves the folder).
+
+```bash
+# from the project folder
+npm start
+# Saiyan portfolio running on port 3000
+```
+
+Open <http://localhost:3000>.
+
+Alternative without npm:
+
+```bash
+python -m http.server 8765 --bind 127.0.0.1
+```
+
+then open <http://127.0.0.1:8765/index.html>.
+
+### URL options
+
+| URL | Behavior |
+| --- | --- |
+| `?view=2d` | Force the 2D world view (no WebGL) |
+| `?brief=1` | Force the welcome brief |
+| `?brief=0` | Skip the welcome brief |
+| `?brief=reset` | Clear the "seen" flag and show it again |
+
+The "seen" flag is stored under `saiyanPortfolio.briefSeen.v1` in `localStorage`.
+
+---
+
+## Deploy
+
+The repo includes `render.yaml` for a **Render** web service:
+
+- Runtime: Node
+- Build command: none
+- Start command: `npm start`
+- Port: `process.env.PORT` (defaults to `3000`)
+
+Push to `main` and let Render deploy the latest commit (or trigger a manual deploy from the Render dashboard).
+
+---
+
+## Customization
+
+- **`PROFILE`** (`app.js`) — name, title, bio, mission, values, facts, power level, and GitHub / LinkedIn / resume links.
+- **`locations`** (`app.js`) — one entry per planet: title, labels, category, orbit index, size, and panel content. The 3D scenes and interiors are generated from these.
+- **`CHARACTER_CONFIG` / `formProfiles`** (`app.js`) — avatar look and per-form colors, aura, and hair pose, shared by the 2D avatar and the 3D Saiyan.
+- **`WORLD_W` / `WORLD_H` / `SUN`** (`app.js`) and **`ORBIT_SCALE` / `SUN_RADIUS` / `PLANET_LOOK`** (`space/solar-system.js`) — world scale, sun, orbits, and planet appearance.
+- **`SOLAR_MU` / `SOLAR_ORBIT`** (`app.js`) — orbital radii and speed scaling.
+
+When you change `app.js`, `styles.css`, or the `space/` modules, bump the cache-busting query in `index.html`:
+
+```html
+<link rel="stylesheet" href="space/space.css?v=22.0" />
+...
+<script src="app.js?v=22.0"></script>
+```
+
+---
+
+## Author
+
+**Messie Rutayomba**
+
+- GitHub: [@Glo2323](https://github.com/Glo2323)
+- LinkedIn: [messie-rutayomba](https://www.linkedin.com/in/messie-rutayomba/)
+
+
+---
+
+## Notes
+
+This is a personal portfolio project. The "Saiyan" theme (forms, auras, Scouter, planets) is inspired by *Dragon Ball* and is used here as a playful interface metaphor for a developer portfolio.
+
+Three.js is distributed under the MIT license; see `vendor/three.LICENSE.txt`.

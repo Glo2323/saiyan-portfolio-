@@ -248,6 +248,26 @@
   })();
   const orbitOf = (n) => SOLAR_ORBIT(n);
 
+  // Innovation Prime sites still being built. Set active: true to bring a parked site back: its card, its display
+  // and its place on the planet (space/innovation-layout.js) all follow from this list.
+  const FUTURE_FACILITIES = [
+    { id: 'cloud-station', name: 'CLOUD STATION', icon: '☁️', purpose: 'Future Cloud Engineering Projects', active: false },
+    { id: 'devops-outpost', name: 'DEVOPS OUTPOST', icon: '🛰', purpose: 'DevOps and Automation Projects', active: false },
+    { id: 'automation-lab', name: 'AUTOMATION LABS', icon: '🤖', purpose: 'Tools, Scripts, and Workflow Automation', active: true },
+  ];
+  const futureFacilitiesHTML = () => FUTURE_FACILITIES.filter((f) => f.active).map((f) => `
+                <article class="facility under-construction" data-facility="${f.id}" role="listitem" aria-disabled="true">
+                  <div class="facility-head static">
+                    <span class="facility-icon" aria-hidden="true">${f.icon}</span>
+                    <span class="facility-heading">
+                      <span class="facility-name">${f.name}</span>
+                      <span class="facility-status under-construction">Status: Under Construction</span>
+                    </span>
+                  </div>
+                  <p class="facility-label">Purpose</p>
+                  <p class="facility-summary">${f.purpose}</p>
+                </article>`).join('');
+
   const locations = [
     {
       id: 'about',
@@ -444,7 +464,7 @@
 
             <article class="facility operational" data-facility="transfer-station" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-transfer-station">
-                <span class="facility-icon" aria-hidden="true">🛰</span>
+                <span class="facility-icon" aria-hidden="true">🚆</span>
                 <span class="facility-heading">
                   <span class="facility-name">TRANSFER STATION</span>
                   <span class="facility-project">Quick &amp; Easy File Transfer System</span>
@@ -490,44 +510,10 @@
 
             <section class="ip-future" aria-label="Future development area">
               <h3 class="ip-section-title">Future Development Area</h3>
-              <p class="ip-section-note">Additional project sites that will be unlocked as new projects are completed.</p>
+              <p class="ip-section-note">This site is still being built and will open as its projects are completed.</p>
 
               <div class="future-grid">
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">☁️</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">CLOUD STATION</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">Future Cloud Engineering Projects</p>
-                </article>
-
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🛰</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">DEVOPS OUTPOST</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">DevOps and Automation Projects</p>
-                </article>
-
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🤖</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">AUTOMATION LAB</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">Tools, Scripts, and Workflow Automation</p>
-                </article>
+                ${futureFacilitiesHTML()}
               </div>
             </section>
           </div>
@@ -2261,7 +2247,7 @@
     };
     const texts = (root, sel) => Array.from(root.querySelectorAll(sel)).map(clean).filter(Boolean);
     return Array.from(doc.content.querySelectorAll(STATION_SELECTORS[id])).map(el => {
-      const st = { kicker: loc.title, title: '', sub: '', lines: [], bullets: true };
+      const st = { kicker: loc.title, title: '', sub: '', lines: [], bullets: true, key: el.dataset.facility || '' };
       if (el.matches('.profile-lead')) {
         return { ...st, title: 'About Me', sub: PROFILE.name, lines: [clean(el.nextElementSibling)], bullets: false };
       }

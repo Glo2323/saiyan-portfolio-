@@ -60,11 +60,11 @@ export function createSparks(glow) {
     position: new T.BufferAttribute(data.pos, 3), vel: new T.BufferAttribute(data.vel, 3), life: new T.BufferAttribute(data.life, 2), col: new T.BufferAttribute(data.col, 3),
   };
   for (const k in attr) geo.setAttribute(k, attr[k].setUsage(T.DynamicDrawUsage));
-  const u = { uTime: { value: 0 }, uPx: { value: 400 }, uMap: { value: glow } };
+  const u = { uTime: { value: 0 }, uPx: { value: 400 }, uShift: { value: new T.Vector3() }, uMap: { value: glow } };
   const mesh = new T.Points(geo, new T.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `attribute vec3 vel, col; attribute vec2 life; uniform float uTime, uPx; varying vec4 vC;
-      void main(){ float t = (uTime - life.x) / life.y; float on = step(0., t) * step(t, 1.); vec3 p = position + vel * (1. - exp(-t * life.y * 2.2)) / 2.2;
+    vertexShader: `attribute vec3 vel, col; attribute vec2 life; uniform float uTime, uPx; uniform vec3 uShift; varying vec4 vC;
+      void main(){ float t = (uTime - life.x) / life.y; float on = step(0., t) * step(t, 1.); vec3 p = position + uShift + vel * (1. - exp(-t * life.y * 2.2)) / 2.2;
       vec4 v = viewMatrix * vec4(p, 1.); vC = vec4(col, on * (1. - t)); gl_PointSize = on * clamp(uPx * .16 / max(-v.z, .1), 1., 60.); gl_Position = projectionMatrix * v; }`,
     fragmentShader: 'uniform sampler2D uMap; varying vec4 vC; void main(){ gl_FragColor = vec4(vC.rgb * texture2D(uMap, gl_PointCoord).a * vC.a, 1.); }',
   }));
@@ -73,10 +73,11 @@ export function createSparks(glow) {
   const c = new T.Color();
   return {
     mesh,
+    shift(d) { u.uShift.value.add(d); }, // moves live sparks with the ground of a round world
     emit(p, count, colors, { spread = 0.3, speed = 1, vel = null, life = 0.8 } = {}) {
       for (let i = 0; i < count; i++) {
-        const o = head * 3, r = () => (Math.random() - 0.5) * 2;
-        data.pos.set([p.x + r() * spread, p.y + r() * spread, p.z + r() * spread], o);
+        const s = u.uShift.value, o = head * 3, r = () => (Math.random() - 0.5) * 2;
+        data.pos.set([p.x - s.x + r() * spread, p.y - s.y + r() * spread, p.z - s.z + r() * spread], o);
         data.vel.set([r() * speed + (vel ? vel.x : 0), r() * speed + (vel ? vel.y : 0), r() * speed + (vel ? vel.z : 0)], o);
         data.life.set([time, life * (0.6 + Math.random() * 0.8)], head * 2);
         c.setStyle(colors[(Math.random() * colors.length) | 0], '');
@@ -101,11 +102,11 @@ export function createSpeedDust(quality) {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(seed, 3));
   geo.setAttribute('end', new T.BufferAttribute(end, 1));
-  const u = { uVel: { value: new T.Vector3() }, uBox: { value: 160 }, uAmt: { value: 0 }, uColor: { value: new T.Color('#bfe4ff') } };
+  const u = { uVel: { value: new T.Vector3() }, uShift: { value: new T.Vector3() }, uBox: { value: 160 }, uAmt: { value: 0 }, uColor: { value: new T.Color('#bfe4ff') } };
   const mesh = new T.LineSegments(geo, new T.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `attribute float end; uniform vec3 uVel; uniform float uBox, uAmt; varying float vA;
-      void main(){ vec3 r = mod(position * uBox * 3. - cameraPosition, uBox) - uBox * .5; float d = length(r) / (uBox * .5);
+    vertexShader: `attribute float end; uniform vec3 uVel, uShift; uniform float uBox, uAmt; varying float vA;
+      void main(){ vec3 r = mod(position * uBox * 3. + uShift - cameraPosition, uBox) - uBox * .5; float d = length(r) / (uBox * .5);
       vA = (1. - end * .9) * uAmt * smoothstep(1., .55, d) * smoothstep(.04, .16, d); vec3 p = cameraPosition + r - uVel * end;
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: 'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor * vA, 1.); }',
@@ -113,6 +114,7 @@ export function createSpeedDust(quality) {
   mesh.frustumCulled = false;
   return {
     mesh, uniforms: u,
+    shift(d) { u.uShift.value.add(d); },
     update(vel, speedN, box) {
       u.uBox.value = box;
       u.uVel.value.copy(vel).multiplyScalar(0.035).clampLength(0.12, box * 0.16);

@@ -137,6 +137,10 @@ saiyan-portfolio/
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
 │   ├── interiors.js        # Planet interior environments and stations
+│   ├── innovation-prime.js # Innovation Prime: the round world, from space and up close
+│   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs
+│   ├── innovation-layout.js # Site map and railway routes
+│   ├── innovation-kit.js   # Track, train, window and street building blocks
 │   ├── effects.js          # Trail, sparks, speed dust, cloud veil
 │   ├── hud.js              # Planet tags, prompts, flight readout
 │   ├── glsl.js             # Shared shader helpers
@@ -203,6 +207,7 @@ Push to `main` and let Render deploy the latest commit (or trigger a manual depl
 - **`PROFILE`** (`app.js`) — name, title, bio, mission, values, facts, power level, and GitHub / LinkedIn / resume links.
 - **`locations`** (`app.js`) — one entry per planet: title, labels, category, orbit index, size, and panel content. The 3D scenes and interiors are generated from these.
 - **`CHARACTER_CONFIG` / `formProfiles`** (`app.js`) — avatar look and per-form colors, aura, and hair pose, shared by the 2D avatar and the 3D Saiyan.
+- **`FUTURE_FACILITIES`** (`app.js`) — Innovation Prime sites still being built. Cloud Station and DevOps Outpost are parked here; set `active: true` to bring one back.
 - **`WORLD_W` / `WORLD_H` / `SUN`** (`app.js`) and **`ORBIT_SCALE` / `SUN_RADIUS` / `PLANET_LOOK`** (`space/solar-system.js`) — world scale, sun, orbits, and planet appearance.
 - **`SOLAR_MU` / `SOLAR_ORBIT`** (`app.js`) — orbital radii and speed scaling.
 

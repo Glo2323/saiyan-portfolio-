@@ -138,16 +138,20 @@
     lip: '#9c5f50',
     eyeColor: '#4a2f1b',      // dark brown eyes
     outfit: {
-      gi: '#17181c',          // black blazer
-      giHighlight: '#2a2c33',  // fabric top-light
-      giShadow: '#060709',     // deep fold shadow
-      lapel: '#1c1d22',
-      shirt: '#f1f1ef',
-      pants: '#1c1d22',
-      accent: '#1ea7ff',       // blue energy/tech accents
-      accentLight: '#7fd3ff',
-      boots: '#090c11',
-      bootsLight: '#24262c',
+      gi: '#3b3d47',          // dark grey wrap tunic
+      giHighlight: '#555763',  // fabric top-light
+      giShadow: '#25262d',     // deep fold shadow
+      shirt: '#2a2a33',       // black long-sleeved undershirt
+      sash: '#c22a30',
+      sashLight: '#e4474a',
+      sashShadow: '#7f141c',
+      pants: '#2a2a33',       // loose black trousers
+      boots: '#b9bcc8',        // shading and trim of the white boots
+      bootsLight: '#f3f3f6',
+      sole: '#4a4b55',
+      potara: '#35c46a',      // green Potara earring with a gold setting
+      gold: '#e8b440',
+      ring: '#d5dae4',        // Time Ring
     },
     hair: {
       style: 'twists',        // two-strand twists, middle part, jaw length
@@ -851,8 +855,14 @@
     root.style.setProperty('--outfit-gi', c.outfit.gi);
     root.style.setProperty('--outfit-gi-highlight', c.outfit.giHighlight);
     root.style.setProperty('--outfit-gi-shadow', c.outfit.giShadow);
-    root.style.setProperty('--outfit-accent', c.outfit.accent);
-    root.style.setProperty('--outfit-accent-light', c.outfit.accentLight);
+    root.style.setProperty('--outfit-sash', c.outfit.sash);
+    root.style.setProperty('--outfit-sash-light', c.outfit.sashLight);
+    root.style.setProperty('--outfit-sash-shadow', c.outfit.sashShadow);
+    root.style.setProperty('--outfit-pants', c.outfit.pants);
+    root.style.setProperty('--outfit-sole', c.outfit.sole);
+    root.style.setProperty('--outfit-potara', c.outfit.potara);
+    root.style.setProperty('--outfit-gold', c.outfit.gold);
+    root.style.setProperty('--outfit-ring', c.outfit.ring);
     root.style.setProperty('--outfit-boots', c.outfit.boots);
     root.style.setProperty('--outfit-boots-light', c.outfit.bootsLight);
     // base hair colors (form profile may override per transformation)

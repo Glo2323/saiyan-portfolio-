@@ -39,7 +39,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   const dust = createSpeedDust(quality);
   const veil = createVeil();
 
-  // sunlight for the character and moon, plus a soft fill so the dark jacket reads against space
+  // sunlight for the character and moon, plus a soft fill so the dark clothes read against space
   const sunLight = new T.PointLight('#fff0d8', 2.4, 0, 0);
   const fill = new T.DirectionalLight('#bcd4ff', 1.1);
   solar.scene.add(sunLight, new T.HemisphereLight('#8fb4ff', '#1a2140', 1.1), fill, fill.target);

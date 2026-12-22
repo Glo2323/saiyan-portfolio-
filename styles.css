@@ -21,15 +21,21 @@
   --hair-color: #0b0b0d;
   --hair-highlight: #2a2e39;
   --hair-shadow: #040407;
-  --outfit-gi: #17181c;
-  --outfit-gi-highlight: #2a2c33;
-  --outfit-shirt: #f1f1ef;
+  --outfit-gi: #3b3d47;
+  --outfit-gi-highlight: #555763;
+  --outfit-gi-shadow: #25262d;
+  --outfit-shirt: #2a2a33;
   --lip-tone: #9c5f50;
-  --outfit-gi-shadow: #060709;
-  --outfit-accent: #1ea7ff;
-  --outfit-accent-light: #7fd3ff;
-  --outfit-boots: #090c11;
-  --outfit-boots-light: #1c2430;
+  --outfit-sash: #c22a30;
+  --outfit-sash-light: #e4474a;
+  --outfit-sash-shadow: #7f141c;
+  --outfit-pants: #2a2a33;
+  --outfit-boots: #b9bcc8;
+  --outfit-boots-light: #f3f3f6;
+  --outfit-sole: #4a4b55;
+  --outfit-potara: #35c46a;
+  --outfit-gold: #e8b440;
+  --outfit-ring: #d5dae4;
   --aura-scale: 0.62;
   --aura-opacity: 0.14;
   /* runtime animation vars (driven by JS for smooth/lightweight hair physics) */
@@ -917,10 +923,13 @@ body[data-form="ui"] { --beat: 1.8s; }
   55% { transform: scale(1.02, 0.97) skewX(0.8deg); }
 }
 @media (prefers-reduced-motion: reduce) { .lock { animation: none !important; } }
-/* jacket/outfit details (jacket-based aesthetic preserved; accents react to the active form) */
-.jacket-panel { transition: fill 0.35s ease; }
-.jacket-rim { transition: opacity 0.3s ease, stroke 0.3s ease; }
-.tech-core { filter: drop-shadow(0 0 1.6px var(--outfit-accent-light)); transition: filter 0.3s ease; }
+/* tunic details: the shoulders catch the form's light, loose cloth follows the same motion as the hair */
+.tunic-panel { transition: fill 0.35s ease; }
+.tunic-rim { transition: opacity 0.3s ease, stroke 0.3s ease; }
+.sash-end, .tunic-hem { transform-box: fill-box; transform-origin: 50% 0; }
+.sash-end { transform: rotate(calc(var(--hair-sway) * 0.8deg + var(--hair-flow) * 9deg + var(--hair-energy) * -5deg)); }
+.sash-end-back { transform: rotate(calc(var(--hair-sway) * 1.1deg + var(--hair-flow) * 12deg + var(--hair-energy) * -12deg)); }
+.tunic-hem { transform: scaleX(calc(1 + var(--hair-energy) * 0.05)) skewX(calc(var(--hair-sway) * 0.25deg)); }
 .hair-group { transform-box: fill-box; transform-origin: 50% 16%; will-change: transform; }
 /* Unified hairstyle motion: layers move as one silhouette (fluid, no jitter) */
 .hair-back-group {

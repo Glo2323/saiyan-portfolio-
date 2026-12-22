@@ -50,7 +50,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 ### Travel & character
 - Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
 - After landing, the character stays anchored to the planet and inherits its orbital motion.
-- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same blazer, skin tone, middle-parted two-strand twists, and form profiles. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when he turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
+- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same skin tone, middle-parted two-strand twists, outfit, and form profiles. The outfit is Goku Black's: a dark grey wrap tunic over a black high-necked undershirt, a red sash, loose black trousers, white boots, one green Potara earring and a Time Ring. Its colours are in `outfit` in `CHARACTER_CONFIG` (`app.js`); in 3D the tunic's hem and the ends of the sash move with the legs, the flight and the aura. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when the character turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
 - Seven transformable forms with distinct hair, aura, and eye colors:
 
   | Form | Name |

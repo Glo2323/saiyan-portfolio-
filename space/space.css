@@ -1,0 +1,115 @@
+/* 3D space view. Everything here is inert unless the body has .space-3d. */
+.space-canvas, .planet-tags, .target-pointer, .flight-ui { display: none; }
+body.space-loading .world, body.space-loading .transform-panel, body.space-loading .intro-hint { visibility: hidden; }
+
+.space-3d .space-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; touch-action: none; cursor: grab; outline: none; }
+.space-3d .space-canvas:active { cursor: grabbing; }
+.space-3d .viewport { background: #02030a; }
+.space-3d .world, .space-3d .space-bg, .space-3d .intro-hint { display: none; }
+.space-3d .viewport, .space-3d .app { user-select: none; -webkit-user-select: none; }
+.space-3d .info-panel { user-select: text; -webkit-user-select: text; }
+/* Blurring a canvas that changes every frame is costly, so panels are simply more opaque here. */
+.space-3d .hud, .space-3d .nav-panel, .space-3d .info-panel, .space-3d .transform-panel, .space-3d .close-panel, .space-3d .welcome-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.space-3d .nav-panel, .space-3d .info-panel, .space-3d .transform-panel { background: rgba(7, 14, 30, 0.93); }
+.space-3d .hud { background: linear-gradient(180deg, rgba(4, 8, 20, 0.98), rgba(4, 8, 20, 0.9)); }
+
+/* pilot portrait: the original illustrated avatar, live in the scouter */
+.space-3d .scouter-profile { position: relative; }
+.space-3d .scouter-power { margin-top: 20px; }
+.space-3d .scouter-name, .space-3d .scouter-role { padding-right: 68px; }
+.pilot-portrait { position: absolute; right: 12px; top: 36px; width: 54px; height: 58px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(127, 211, 255, 0.24); background: radial-gradient(circle at 50% 40%, rgba(60, 120, 190, 0.35), rgba(5, 12, 26, 0.9)); }
+.pilot-portrait .character-wrap { left: 50%; top: -30px; transform: translateX(-50%) scale(1.05); transform-origin: 50% 0; filter: none; transition: none; }
+
+/* planet tags */
+.space-3d .planet-tags { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.planet-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; padding: 5px 10px 6px; border: 0; background: none; color: #f2f8ff; font: inherit; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 0.25s ease; text-shadow: 0 1px 5px #000, 0 0 12px rgba(0, 0, 0, 0.9); will-change: transform; }
+.planet-tag.on { opacity: 0.9; visibility: visible; pointer-events: auto; }
+.planet-tag:hover, .planet-tag:focus-visible { opacity: 1; }
+.planet-tag strong { font-family: "Orbitron", "Inter", sans-serif; font-size: 12px; letter-spacing: 0.05em; white-space: nowrap; }
+.planet-tag small { font-size: 11px; color: var(--tag); white-space: nowrap; }
+.planet-tag em { font-style: normal; font-size: 10.5px; color: #b9c9e4; font-variant-numeric: tabular-nums; }
+.planet-tag::after { content: ""; width: 1px; height: 12px; margin-top: 2px; background: linear-gradient(var(--tag), transparent); }
+.planet-tag[data-status="visited"] strong::before { content: "✓ "; color: var(--accent-2); }
+.planet-tag.target strong { color: var(--accent-2); }
+.explorer-tag { position: absolute; left: 0; top: 0; display: none; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 99px; background: rgba(5, 14, 30, 0.88); border: 1px solid rgba(87, 242, 164, 0.55); color: #c9ffe3; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.explorer-tag.on { display: flex; }
+.explorer-tag span { width: 7px; height: 7px; border-radius: 50%; background: #57f2a4; }
+
+.space-3d .target-pointer { display: block; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
+.target-pointer.on { opacity: 0.95; }
+.target-pointer::before { content: ""; position: absolute; inset: 0; background: var(--accent-2); clip-path: polygon(30% 10%, 100% 50%, 30% 90%, 48% 50%); }
+
+/* flight HUD */
+.space-3d .flight-ui { display: block; position: absolute; inset: 0; z-index: 24; pointer-events: none; --mid: calc(50% + var(--focus-x, 0px)); }
+.flight-ui kbd, .welcome-steps kbd { display: inline-block; min-width: 20px; padding: 2px 5px; border-radius: 5px; border: 1px solid rgba(160, 205, 255, 0.4); background: rgba(127, 211, 255, 0.12); color: #e6f4ff; font: 600 11px/1.2 "Inter", sans-serif; text-align: center; }
+.welcome-steps kbd { min-width: 0; padding: 0 4px; font-size: 10px; }
+.flight-center { position: absolute; left: var(--mid); bottom: 18px; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); transition: left 0.3s ease; }
+.flight-prompt { display: flex; align-items: center; gap: 11px; padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(127, 211, 255, 0.4); background: rgba(6, 16, 34, 0.9); color: var(--text); font: inherit; text-align: left; cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; }
+.flight-prompt.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.flight-prompt:disabled { cursor: default; border-color: rgba(255, 211, 110, 0.4); }
+.flight-prompt > kbd { font-size: 14px; padding: 6px 9px; }
+.flight-prompt strong { display: block; font-family: "Orbitron", "Inter", sans-serif; font-size: 13px; }
+.flight-prompt small { color: var(--muted); font-size: 11.5px; }
+.flight-row { display: flex; align-items: center; gap: 8px; }
+.flight-chip, .flight-gauge { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(140, 190, 255, 0.2); background: rgba(6, 14, 30, 0.84); color: #dcecff; font: 600 12px "Inter", sans-serif; white-space: nowrap; }
+.flight-chip { pointer-events: auto; cursor: pointer; }
+.flight-chip:hover { border-color: rgba(127, 211, 255, 0.5); }
+#leavePlanet { display: none; border-color: rgba(255, 211, 110, 0.45); }
+#leavePlanet.on { display: flex; }
+.flight-gauge-label { color: var(--muted); font-weight: 500; font-size: 11px; }
+.flight-gauge strong { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.flight-gauge-bar { width: 78px; height: 4px; border-radius: 9px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.flight-gauge-bar span { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #7fd3ff, var(--form-color)); }
+.flight-help { position: absolute; left: var(--mid); bottom: 66px; transform: translateX(-50%); width: min(440px, calc(100% - 24px)); padding: 14px 16px; border-radius: 14px; border: 1px solid var(--panel-border); background: rgba(6, 13, 28, 0.96); display: none; pointer-events: auto; z-index: 2; }
+.flight-help.on { display: block; }
+.flight-help header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.flight-help h3 { margin: 0; font-size: 13px; color: var(--accent); }
+.flight-help header button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.16); background: none; color: inherit; font-size: 18px; cursor: pointer; }
+.flight-help dl { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; margin: 0; }
+.flight-help dl > div { display: flex; align-items: center; gap: 9px; font-size: 12.5px; }
+.flight-help dt { flex: 0 0 74px; display: flex; gap: 4px; font-weight: 600; font-size: 12px; color: #e6f4ff; }
+.flight-help dd { margin: 0; color: #c3d3ec; }
+.flight-help p { margin: 11px 0 0; font-size: 12px; color: var(--muted); }
+.flight-help .help-touch, .flight-touch { display: none; }
+.galaxy-mode .flight-ui { visibility: hidden; }
+.galaxy-mode .flight-ui * { visibility: hidden; }
+.space-3d .galaxy-hint { left: calc(50% + var(--focus-x, 0px)); }
+
+.station-flash { animation: station-flash 1.6s ease-out; border-radius: 10px; }
+@keyframes station-flash { 0%, 30% { box-shadow: 0 0 0 6px rgba(127, 211, 255, 0.14), 0 0 0 7px rgba(127, 211, 255, 0.45); } 100% { box-shadow: 0 0 0 6px transparent, 0 0 0 7px transparent; } }
+
+@media (min-width: 981px) { .space-3d .transform-panel:not([style*="left"]) { left: 352px; bottom: 18px; } }
+
+@media (pointer: coarse), (max-width: 760px) {
+  .flight-touch { display: block; }
+  .flight-stick { position: absolute; left: 18px; bottom: 74px; width: 116px; height: 116px; border-radius: 50%; border: 1px solid rgba(140, 200, 255, 0.35); background: rgba(8, 20, 42, 0.45); pointer-events: auto; touch-action: none; }
+  .flight-stick span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(170, 215, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.5); }
+  .flight-buttons { position: absolute; right: 16px; bottom: 74px; display: grid; justify-items: end; gap: 8px; }
+  .flight-buttons button { width: 52px; height: 44px; border-radius: 13px; border: 1px solid rgba(140, 200, 255, 0.35); background: rgba(8, 20, 42, 0.6); color: #e6f4ff; font: 700 14px "Inter", sans-serif; pointer-events: auto; touch-action: none; }
+  .flight-buttons .boost { width: 74px; height: 56px; border-color: rgba(255, 211, 110, 0.55); }
+  .flight-buttons button.on { background: rgba(127, 211, 255, 0.4); }
+  .flight-help .help-keys { display: none; }
+  .flight-help .help-touch { display: grid; grid-template-columns: 1fr; }
+  .flight-help .help-touch dt { flex-basis: 92px; }
+  .flight-ui kbd { display: none; }
+  .flight-gauge-bar { width: 40px; }
+  .space-3d .flight-prompt { padding: 8px 14px; }
+}
+@media (max-width: 980px) { .space-3d .transform-panel:not([style*="left"]) { left: 10px; bottom: auto; top: 10px; width: 214px; } }
+@media (max-width: 600px) { .flight-prompt small { display: none; } .planet-tag small { display: none; } }
+@media (max-height: 520px) { .flight-stick { width: 92px; height: 92px; bottom: 14px; } .flight-buttons { bottom: 14px; grid-auto-flow: column; align-items: end; } .flight-prompt small { display: none; } }
+@media (prefers-reduced-motion: reduce) { .station-flash { animation: none; } .flight-prompt, .planet-tag, .flight-center { transition: none; } }
+
+@media (max-width: 980px) {
+  .space-3d .info-panel.open ~ .flight-ui, .space-3d .info-panel.open ~ .flight-ui *, .space-3d .info-panel.open ~ .transform-panel { visibility: hidden; }
+}
+@media (max-width: 760px) { .space-3d .galaxy-hud { display: none; } }
+@media (max-height: 520px) {
+  .space-3d .hud { padding: 6px 12px; }
+  .space-3d .hud-right { flex-wrap: nowrap; }
+  .space-3d .pilot-title, .space-3d .galaxy-hud { display: none; }
+  .space-3d .form-badge { padding: 4px 9px; }
+  .space-3d .nav-panel.scouter-panel { top: 56px; max-height: calc(100% - 64px); }
+  .flight-center { bottom: 8px; gap: 5px; }
+  .flight-help { bottom: 8px; max-height: calc(100% - 16px); overflow: auto; }
+}

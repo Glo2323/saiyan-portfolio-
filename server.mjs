@@ -2,6 +2,9 @@
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 3000);
@@ -21,6 +24,17 @@ const types = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+// The 3D library is about 570 KB raw and 145 KB compressed, so compress text once and revalidate by ETag.
+const compress = promisify(gzip);
+const cache = new Map();
+async function compressed(filePath, data, tag) {
+  const hit = cache.get(filePath);
+  if (hit && hit.tag === tag) return hit.body;
+  const body = await compress(data);
+  cache.set(filePath, { tag, body });
+  return body;
+}
+
 const server = createServer(async (req, res) => {
   try {
     const requestUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -35,11 +49,18 @@ const server = createServer(async (req, res) => {
     }
 
     const data = await readFile(filePath);
-    res.writeHead(200, {
-      'Content-Type': types[extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
-    });
-    res.end(data);
+    const type = types[extname(filePath).toLowerCase()] || 'application/octet-stream';
+    const tag = `W/"${createHash('sha1').update(data).digest('base64url')}"`;
+    const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === tag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    const zip = /^(text|application\/json|image\/svg)/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    if (zip) headers['Content-Encoding'] = 'gzip';
+    res.writeHead(200, headers);
+    res.end(zip ? await compressed(filePath, data, tag) : data);
   } catch {
     try {
       const data = await readFile(join(root, 'index.html'));

@@ -1,4 +1,5 @@
-// Planet interiors: one explorable environment per portfolio planet.
+// Planet interiors: one explorable environment per portfolio planet (Innovation Prime has its own round world
+// in innovation-prime.js and borrows the sky and holo-boards from here).
 // The holo-boards are generated from the existing portfolio content, so there is one source of truth.
 import * as T from '../vendor/three.min.js';
 import { NOISE } from './glsl.js';
@@ -8,7 +9,7 @@ export const BOUNDS = 205, CEILING = 120;
 const THEMES = {
   about: { top: '#0d4f7c', horizon: '#9fe8e4', fog: '#7fcfd2', ground: ['#2f8f63', '#d9cd9b', '#1a6d78'], light: '#fff1d0', accent: '#5ff2e2', amp: 13, sea: true, arrive: 'Origin Prime · Home World' },
   skills: { top: '#0e0524', horizon: '#8f4de0', fog: '#46208a', ground: ['#3d1d74', '#6b3cc0', '#1b0b3a'], light: '#e3ccff', accent: '#c79bff', amp: 9, arrive: 'Tech Nexus · Crystal Circuitry' },
-  projects: { top: '#030819', horizon: '#1f6fd8', fog: '#0f3678', ground: ['#1c3566', '#2b5296', '#122650'], light: '#a9d6ff', accent: '#59e0ff', amp: 0, arrive: 'Innovation Prime · Project City' },
+  projects: { top: '#1f62b8', horizon: '#a9d0f2', fog: '#a3c4e4', space: { top: '#01030b', horizon: '#3f8fe6' }, ground: ['#5d7248', '#8b8a86', '#46525c'], light: '#fff3e0', fill: '#a9c8ee', starScale: 460, accent: '#59e0ff', amp: 0, arrive: 'Innovation Prime · Rail-Linked Civilization' },
   learning: { top: '#1d6a72', horizon: '#dff0a6', fog: '#a7cf8e', ground: ['#4b8f3e', '#a3a35a', '#2c5f31'], light: '#fff3c4', accent: '#b9ff8f', amp: 17, arrive: 'Training Grounds · Proving Valley' },
   leadership: { top: '#5b2a12', horizon: '#ffdc93', fog: '#e0a55a', ground: ['#c08a45', '#e6bd74', '#8c5a2c'], light: '#fff0cc', accent: '#ffd470', amp: 7, arrive: 'Leadership Core · Golden Citadel' },
   career: { top: '#2b0a1f', horizon: '#ff8f5a', fog: '#b34c38', ground: ['#a1442d', '#d2774a', '#6b2420'], light: '#ffd2a8', accent: '#ffb072', amp: 14, arrive: 'Career Mission · Launch Site' },
@@ -24,18 +25,10 @@ function vnoise(x, z) {
 }
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / ((b - a) || 1e-6))); return t * t * (3 - 2 * t); };
 
-export function createInterior(id, stations, index, quality) {
-  const th = THEMES[id];
-  const rand = rng(1234 + index * 991);
-  const scene = new T.Scene();
-  scene.fog = new T.FogExp2(th.fog, 0.0044);
-  const colliders = [];
-  const animated = [];
-  const lambert = (color, extra) => new T.MeshLambertMaterial({ color, flatShading: true, ...extra });
-  const glowMat = (color, opacity = 1) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide, fog: opacity >= 1 });
-
+// Hemisphere light, a sun whose shadow map follows the player, and the sky dome.
+export function makeAtmosphere(scene, th, quality) {
   // light: one sun with a shadow map that follows the player
-  scene.add(new T.HemisphereLight(th.horizon, th.ground[2], 1.7));
+  scene.add(new T.HemisphereLight(th.fill || th.horizon, th.ground[2], 1.7));
   const sun = new T.DirectionalLight(th.light, 2.6);
   const sunDir = new T.Vector3(0.45, 0.75, 0.35).normalize();
   if (quality > 0.8) {
@@ -48,19 +41,87 @@ export function createInterior(id, stations, index, quality) {
   scene.add(sun, sun.target);
 
   // sky dome
-  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 } };
+  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 }, uDip: { value: 0 }, uBand: { value: 0.55 },
+    uPush: { value: 0 }, uPushK: { value: 0 }, uFlareC: { value: new T.Vector3() }, uFlare: { value: 0 }, uDark: { value: 0 } }; // driven by transformations: clouds part overhead, the sky answers
+  scene.userData.sky = skyU;
   const sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.ShaderMaterial({
     uniforms: skyU, side: T.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }',
     fragmentShader: `#define OCTAVES 4
-      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime; ${NOISE}
-      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, .55)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
-        vec2 p = d.xz / (d.y + .16); float n = fbm(vec3(p * 1.4 + uTime * .006, 2.)); float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y);
-        c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(d, uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
-        c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * 190.))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; gl_FragColor = vec4(c, 1.); }`,
+      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip, uBand, uPush, uPushK, uFlare, uDark; uniform vec3 uFlareC; ${NOISE}
+      void main(){ vec3 d = normalize(vD); d.y = (d.y + uDip) / (1. + uDip); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, uBand)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
+        vec2 p = d.xz / (d.y + .16); float far = length(p) + .001, gap = far - uPush; p -= p / far * uPushK * exp(-gap * gap * 1.4) * .7; float n = ${th.space ? '0.' : 'fbm(vec3(p * 1.4 + uTime * .006, 2.))'}; float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y); float rim = uPushK * exp(-gap * gap * 3.) * smoothstep(.02, .3, d.y); cl = mix(cl, 1., rim * .45) * (1. - uPushK * smoothstep(.3, -.5, gap) * .9);
+        c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(normalize(vD), uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
+        c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * ${(th.starScale || 190).toFixed(1)}))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; c = c * (1. - uDark * .8) + uFlareC * (uFlare * (.16 + .5 * exp(-far * .9) + cl * .5) + rim * .28); gl_FragColor = vec4(c, 1.); }`,
   }));
-  sky.renderOrder = -5;
+  sky.renderOrder = 5; // at the far plane and after the solid world, so hidden sky costs nothing
   scene.add(sky);
+  const sunOffset = sunDir.clone().multiplyScalar(150);
+  const low = [vec(th.top), vec(th.horizon)], far = th.space && [vec(th.space.top), vec(th.space.horizon)];
+  return {
+    haze: skyU.uFog.value,
+    // dip: how far below eye level the horizon sits (0 on flat worlds); height: where eye level is
+    // high: 0..1, how far the sky has thinned from daylight to the black of space, for worlds with a space look
+    update(time, pos, dip = 0, height = 0, high = 0) {
+      if (far) { skyU.uTop.value.copy(low[0]).lerp(far[0], high); skyU.uHor.value.copy(low[1]).lerp(far[1], high); skyU.uBand.value = 0.55 - high * 0.45; }
+      skyU.uTime.value = time;
+      skyU.uDip.value = dip;
+      sky.position.set(pos.x, height, pos.z);
+      sun.target.position.copy(pos);
+      sun.position.copy(pos).add(sunOffset);
+    },
+  };
+}
+
+// A holographic display on a landing pad. turn() keeps it facing the visitor and lights it up when near.
+export function makeBoard(st, th, index, color = th.accent) {
+  const group = new T.Group(), glow = (opacity) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide, fog: opacity >= 1 });
+  const pad = new T.Mesh(new T.CylinderGeometry(5.4, 6.4, 1.2, 24), new T.MeshLambertMaterial({ color: '#1b2740', flatShading: true }));
+  pad.position.y = 0.6;
+  pad.receiveShadow = true;
+  const ring = new T.Mesh(new T.TorusGeometry(5, 0.14, 6, 48), glow(1));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.3;
+  const beam = new T.Mesh(new T.CylinderGeometry(9.5, 3.8, 8, 32, 1, true), glow(0.09));
+  beam.position.y = 5.2;
+  const face = new T.Group();
+  face.position.y = 16.5;
+  const w = 27, h = w * 0.62;
+  const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: drawBoard(st, color), transparent: true, fog: false }));
+  const back = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: '#0b1730', transparent: true, opacity: 0.85 }));
+  back.rotation.y = Math.PI;
+  back.position.z = -0.05;
+  const hw = w / 2 + 0.35, hh = h / 2 + 0.35;
+  const frame = new T.LineLoop(new T.BufferGeometry(), new T.LineBasicMaterial({ color, transparent: true, opacity: 0.5 }));
+  frame.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array([-hw, -hh, 0, hw, -hh, 0, hw, hh, 0, -hw, hh, 0]), 3));
+  face.add(panel, back, frame);
+  group.add(pad, ring, beam, face);
+  panel.userData.board = index;
+  let heat = 0;
+  return {
+    index, station: st, group, face, frame, panel,
+    turn(yaw, dt, time, active) {
+      const d = Math.atan2(Math.sin(yaw - face.rotation.y), Math.cos(yaw - face.rotation.y));
+      face.rotation.y += d * (1 - Math.exp(-dt / 0.7));
+      heat += ((active ? 1 : 0) - heat) * (1 - Math.exp(-dt / 0.15));
+      frame.material.opacity = 0.45 + heat * 0.55;
+      face.scale.setScalar(1 + heat * 0.05);
+      face.position.y = 16.5 + Math.sin(time * 0.9 + index * 1.3) * 0.3;
+    },
+  };
+}
+
+export function createInterior(id, stations, index, quality) {
+  const th = THEMES[id];
+  const rand = rng(1234 + index * 991);
+  const scene = new T.Scene();
+  scene.fog = new T.FogExp2(th.fog, 0.0044);
+  const colliders = [];
+  const animated = [];
+  const lambert = (color, extra) => new T.MeshLambertMaterial({ color, flatShading: true, ...extra });
+  const glowMat = (color, opacity = 1) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide, fog: opacity >= 1 });
+
+  const air = makeAtmosphere(scene, th, quality);
 
   // terrain, flattened around the central plaza
   const heightAt = (x, z) => {
@@ -138,36 +199,14 @@ export function createInterior(id, stations, index, quality) {
     const a = n === 1 ? 0 : -spread + (i / (n - 1)) * spread * 2;
     const x = Math.sin(a) * 84, z = 26 - Math.cos(a) * 84;
     const base = Math.max(heightAt(x, z), th.sea ? 0 : -99);
-    const group = new T.Group();
-    group.position.set(x, base, z);
-    const pad = put(new T.CylinderGeometry(5.4, 6.4, 1.2, 24), lambert('#1b2740'), 0, 0.6, 0, group);
-    pad.castShadow = false;
-    const ring = new T.Mesh(new T.TorusGeometry(5, 0.14, 6, 48), accent);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 1.3;
-    const beam = new T.Mesh(new T.CylinderGeometry(9.5, 3.8, 8, 32, 1, true), glowMat(th.accent, 0.09));
-    beam.position.y = 5.2;
-    const face = new T.Group();
-    face.position.y = 16.5;
-    const tex = drawBoard(st, th);
-    const w = 27, h = w * 0.62;
-    const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, fog: false }));
-    const back = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: '#0b1730', transparent: true, opacity: 0.85 }));
-    back.rotation.y = Math.PI;
-    back.position.z = -0.05;
-    const hw = w / 2 + 0.35, hh = h / 2 + 0.35;
-    const frame = new T.LineLoop(new T.BufferGeometry(), new T.LineBasicMaterial({ color: th.accent, transparent: true, opacity: 0.5 }));
-    frame.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array([-hw, -hh, 0, hw, -hh, 0, hw, hh, 0, -hw, hh, 0]), 3));
-    face.add(panel, back, frame);
-    group.add(ring, beam, face);
-    scene.add(group);
+    const board = makeBoard(st, th, i);
+    board.group.position.set(x, base, z);
+    scene.add(board.group);
     solid(x, z, 5.6, base + 1.6);
-    face.rotation.y = Math.atan2(-x, 120 - z);
-    panel.userData.board = i;
-    return { index: i, station: st, x, z, center: new T.Vector3(x, base + 16.5, z), face, frame, panel, heat: 0 };
+    board.face.rotation.y = Math.atan2(-x, 120 - z);
+    return Object.assign(board, { x, z, center: new T.Vector3(x, base + 16.5, z) });
   });
 
-  const sunOffset = sunDir.clone().multiplyScalar(150);
   return {
     id, theme: th, scene, boards, colliders, floorAt, name: th.arrive,
     near(pos) {
@@ -176,37 +215,26 @@ export function createInterior(id, stations, index, quality) {
       return best;
     },
     update(dt, time, pos, near) {
-      skyU.uTime.value = time;
-      sky.position.set(pos.x, 0, pos.z);
-      sun.target.position.copy(pos);
-      sun.position.copy(pos).add(sunOffset);
+      air.update(time, pos);
       for (const fn of animated) fn(time, dt);
-      for (const b of boards) {
-        const yaw = Math.atan2(pos.x - b.x, pos.z - b.z);
-        const d = Math.atan2(Math.sin(yaw - b.face.rotation.y), Math.cos(yaw - b.face.rotation.y));
-        b.face.rotation.y += d * (1 - Math.exp(-dt / 0.7));
-        b.heat += ((b === near ? 1 : 0) - b.heat) * (1 - Math.exp(-dt / 0.15));
-        b.frame.material.opacity = 0.45 + b.heat * 0.55;
-        b.face.scale.setScalar(1 + b.heat * 0.05);
-        b.face.position.y = 16.5 + Math.sin(time * 0.9 + b.index * 1.3) * 0.3;
-      }
+      for (const b of boards) b.turn(Math.atan2(pos.x - b.x, pos.z - b.z), dt, time, b === near);
     },
   };
 }
 
 function vec(c) { const n = parseInt(c.slice(1), 16); return new T.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); }
 
-function drawBoard(st, th) {
+function drawBoard(st, color) {
   const W = 1024, H = 635, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = 'rgba(6,14,32,.9)';
   g.fillRect(0, 0, W, H);
-  g.fillStyle = th.accent;
+  g.fillStyle = color;
   g.globalAlpha = 0.14; g.fillRect(0, 0, W, 158); g.globalAlpha = 1;
   g.fillRect(0, 0, 14, H);
   const fit = (text, font, size, max) => { do { g.font = font.replace('$', size); } while (g.measureText(text).width > max && --size > 20); };
-  g.fillStyle = th.accent;
+  g.fillStyle = color;
   g.font = '600 27px Orbitron, Inter, sans-serif';
   g.fillText((st.kicker || '').toUpperCase(), 48, 54);
   g.fillStyle = '#f4faff';
@@ -225,7 +253,7 @@ function drawBoard(st, th) {
     const flush = (last) => {
       if (y > bottom) return;
       const cut = y + 45 > bottom && !last;
-      if (first && indent) { g.fillStyle = th.accent; g.fillRect(50, y - 17, 12, 12); g.fillStyle = '#d7e7fb'; }
+      if (first && indent) { g.fillStyle = color; g.fillRect(50, y - 17, 12, 12); g.fillStyle = '#d7e7fb'; }
       g.fillText(cut ? row.trim() + '…' : row, 48 + indent, y);
       first = false; y += 45;
     };
@@ -236,7 +264,7 @@ function drawBoard(st, th) {
     flush(true);
     y += st.bullets ? 3 : 12;
   }
-  g.fillStyle = th.accent;
+  g.fillStyle = color;
   g.font = '600 24px Orbitron, Inter, sans-serif';
   g.fillText('FLY CLOSER TO OPEN  ›', 48, H - 30);
   const t = new T.CanvasTexture(c);
@@ -256,7 +284,7 @@ const BUILD = {
     const spots = [];
     scatter(trunks, lambert('#6e4a32'), 70, 48, 92, (o, i) => { place(0, 0.7, 0.8)(o, i); spots.push(o.clone()); if (o.scale.x > 0.1) solid(o.position.x, o.position.z, 0.9, o.position.y + 10 * o.scale.x); });
     let k = 0;
-    scatter(crown, lambert('#3fae6b'), 70, 48, 92, (o) => { const s = spots[k++]; o.position.copy(s.position); o.rotation.copy(s.rotation); o.scale.copy(s.scale); });
+    scatter(crown, lambert('#3fae6b', { userData: { surge: 'leaf' } }), 70, 48, 92, (o) => { const s = spots[k++]; o.position.copy(s.position); o.rotation.copy(s.rotation); o.scale.copy(s.scale); });
     const dome = put(new T.SphereGeometry(13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshLambertMaterial({ color: '#c9fbff', transparent: true, opacity: 0.34, side: T.DoubleSide }), 0, heightAt(0, 0), 0);
     dome.castShadow = false;
     put(new T.CylinderGeometry(14, 14.6, 1.4, 40), lambert('#e8eef2'), 0, heightAt(0, 0) + 0.5, 0);
@@ -303,54 +331,6 @@ const BUILD = {
     animated.push((t) => { core.children[0].rotation.y = t * 0.3; });
     solid(0, 0, 6, 23);
   },
-  // Night city: instanced towers with lit windows, plus sites still under construction.
-  projects({ scatter, solid, lambert, th, glowMat, put, scene, animated, rand }) {
-    const c = document.createElement('canvas');
-    c.width = 64; c.height = 128;
-    const g = c.getContext('2d');
-    g.fillStyle = '#050b18'; g.fillRect(0, 0, 64, 128);
-    for (let y = 4; y < 128; y += 8) for (let x = 4; x < 64; x += 8) { if (rand() < 0.5) continue; g.fillStyle = rand() < 0.65 ? '#7fd9ff' : '#ffc979'; g.globalAlpha = 0.35 + rand() * 0.65; g.fillRect(x, y, 4, 5); }
-    const windows = new T.CanvasTexture(c);
-    windows.colorSpace = T.SRGBColorSpace;
-    const box = new T.BoxGeometry(1, 1, 1);
-    box.translate(0, 0.5, 0);
-    const mat = new T.MeshLambertMaterial({ color: '#3c5c92', emissive: '#ffffff', emissiveMap: windows, emissiveIntensity: 0.9 });
-    const lots = new Set();
-    scatter(box, mat, 170, 100, 205, (o, i, mesh, x, z) => {
-      const w = 7 + rand() * 9, h = 14 + rand() * rand() * 95;
-      o.position.set(Math.round(x / 18) * 18, 0, Math.round(z / 18) * 18); o.rotation.y = 0; o.scale.set(w, h, w);
-      const lot = `${o.position.x},${o.position.z}`;
-      if (lots.has(lot)) { o.scale.setScalar(0.001); return; } // one tower per lot
-      lots.add(lot);
-      solid(o.position.x, o.position.z, w * 0.56, h);
-    });
-    const grid = [];
-    for (let i = -11; i <= 11; i++) { const p = i * 18 + 9; grid.push(p, 0.15, -200, p, 0.15, 200, -200, 0.15, p, 200, 0.15, p); }
-    const lines = new T.BufferGeometry();
-    lines.setAttribute('position', new T.BufferAttribute(new Float32Array(grid), 3));
-    scene.add(new T.LineSegments(lines, new T.LineBasicMaterial({ color: '#2fa8ff', transparent: true, opacity: 0.55 })));
-    put(new T.CylinderGeometry(7, 11, 5, 8), lambert('#1c3869'), 0, 2.5, 0);
-    const spire = put(new T.CylinderGeometry(0.6, 3.6, 46, 8), lambert('#5d86c4', { emissive: '#12386e' }), 0, 28, 0);
-    solid(0, 0, 9, 6); solid(0, 0, 3.6, 51);
-    [18, 30, 42].forEach((y, i) => { const r = new T.Mesh(new T.TorusGeometry(9 - i * 2, 0.22, 6, 56), glowMat(th.accent)); r.position.y = y; r.rotation.x = Math.PI / 2; scene.add(r); animated.push((t) => { r.position.y = y + Math.sin(t * 0.8 + i) * 1.6; }); });
-    // sky traffic
-    const cars = new T.InstancedMesh(new T.BoxGeometry(2.6, 0.5, 0.8), new T.MeshBasicMaterial({ color: '#ffd9a0' }), 48);
-    cars.frustumCulled = false;
-    scene.add(cars);
-    const o = new T.Object3D();
-    animated.push((t) => {
-      for (let i = 0; i < 48; i++) { const lane = i % 4, r = 92 + lane * 9, a = (i / 48) * 6.283 * 4 + t * (lane % 2 ? 0.11 : -0.09); o.position.set(Math.cos(a) * r, 24 + lane * 9, Math.sin(a) * r); o.rotation.y = -a + Math.PI / 2; o.updateMatrix(); cars.setMatrixAt(i, o.matrix); }
-      cars.instanceMatrix.needsUpdate = true;
-    });
-    // construction cranes behind the future sites
-    for (let i = 0; i < 3; i++) {
-      const x = 42 + i * 22, z = -72 + i * 26;
-      put(new T.BoxGeometry(1.2, 40, 1.2), lambert('#e09a3a'), x + 16, 20, z - 12);
-      const arm = put(new T.BoxGeometry(26, 1, 1), lambert('#e09a3a'), x + 16, 39, z - 12);
-      solid(x + 16, z - 12, 1.6, 41);
-      animated.push((t) => { arm.rotation.y = Math.sin(t * 0.15 + i * 2) * 0.9; });
-    }
-  },
   // Valley of rock pillars with a course of training rings to fly through.
   learning({ scatter, solid, lambert, glowMat, th, put, scene, animated, rand, heightAt }) {
     const pillar = new T.CylinderGeometry(0.72, 1, 1, 7, 4).toNonIndexed();
@@ -358,7 +338,7 @@ const BUILD = {
     const pillars = [];
     scatter(pillar, lambert('#b39b6d'), 46, 92, 195, (o, i, mesh, x, z) => { const h = 24 + rand() * 58, r = 5 + rand() * 7; o.scale.set(r, h, r); o.position.y -= 4; solid(x, z, r * 0.95, o.position.y + h); pillars.push([o.position.x, o.position.y + h, o.position.z, r]); });
     let k = 0;
-    scatter(new T.IcosahedronGeometry(1, 1), lambert('#4f9a45'), 46, 92, 195, (o) => { const p = pillars[k++]; o.position.set(p[0], p[1], p[2]); o.scale.set(p[3] * 1.05, 3.2, p[3] * 1.05); });
+    scatter(new T.IcosahedronGeometry(1, 1), lambert('#4f9a45', { userData: { surge: 'leaf' } }), 46, 92, 195, (o) => { const p = pillars[k++]; o.position.set(p[0], p[1], p[2]); o.scale.set(p[3] * 1.05, 3.2, p[3] * 1.05); });
     for (let i = 0; i < 9; i++) {
       const a = -0.6 + i * 0.52, r = 66 + Math.sin(i * 1.7) * 10;
       const ring = new T.Mesh(new T.TorusGeometry(7, 0.42, 8, 48), glowMat(i % 2 ? '#ffe27a' : th.accent));

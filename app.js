@@ -132,34 +132,38 @@
 
   // Character configuration (easy to modify/customize later). Avoid hardcoded appearance values elsewhere.
   const CHARACTER_CONFIG = {
-    skinTone: '#7a4a2e',      // medium-to-deep brown
-    skinHighlight: '#94603f',
-    skinShadow: '#5a331d',
+    skinTone: '#7d5138',      // medium brown
+    skinHighlight: '#a5714e',
+    skinShadow: '#573525',
+    lip: '#9c5f50',
     eyeColor: '#4a2f1b',      // dark brown eyes
     outfit: {
-      gi: '#1a212c',          // tailored black explorer jacket
-      giHighlight: '#354052',  // fabric top-light
-      giShadow: '#070a10',     // deep fold shadow
+      gi: '#17181c',          // black blazer
+      giHighlight: '#2a2c33',  // fabric top-light
+      giShadow: '#060709',     // deep fold shadow
+      lapel: '#1c1d22',
+      shirt: '#f1f1ef',
+      pants: '#1c1d22',
       accent: '#1ea7ff',       // blue energy/tech accents
       accentLight: '#7fd3ff',
       boots: '#090c11',
-      bootsLight: '#1c2430',
+      bootsLight: '#24262c',
     },
     hair: {
-      style: 'curly',         // dense medium-length textured curly/coily
+      style: 'twists',        // two-strand twists, middle part, jaw length
       length: 'medium',
       base: '#0b0b0d',        // natural dark black
       highlight: '#2a2e39',
       shadow: '#040407',
     },
     // Per-form visual profile (aura/hair/lighting/behavior). Palette drives trail, bursts, hyperspace.
-    // Hairstyle remains identifiable in every transformation: same curly/coily silhouette evolves (energized/lifted/sharpened/recolored), never replaced.
+    // Hairstyle remains identifiable in every transformation: the same middle-parted twists rise, lengthen and change colour, never replaced.
     formProfiles: {
       base: {
         name: 'Base Form',
         dot: '#dfefff',
         colors: ['#ffffff', '#dfefff', '#9fdcff'],
-        hair: { base: '#0b0b0d', highlight: '#2a2e39', shadow: '#040407', line: '#3d4554' },
+        hair: { base: '#0b0b0d', highlight: '#2a2e39', shadow: '#040407' },
         eye: '#4a2f1b',
         aura: { color: '#eaf6ff', color2: '#ffffff', glow: 'rgba(160,220,255,.28)', scale: 0.56, opacity: 0.08 },
         hairPose: { lift: 0.01, spread: 0.0, flow: 0.02, rigidity: 0.38, float: 0.0, energy: 0.05 },
@@ -168,7 +172,7 @@
         name: 'Super Saiyan',
         dot: '#ffd84f',
         colors: ['#ffd84f', '#fff0a8', '#fff7d1'],
-        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00', line: '#a57200' }, // energized golden curls
+        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00' }, // golden twists
         eye: '#2f7f5f',
         aura: { color: '#ffd84f', color2: '#fff4bf', glow: 'rgba(255,216,79,.62)', scale: 1.02, opacity: 0.42 },
         hairPose: { lift: 0.22, spread: 0.08, flow: 0.05, rigidity: 0.6, float: 0.02, energy: 0.48 },
@@ -177,7 +181,7 @@
         name: 'Super Saiyan 2',
         dot: '#ffe066',
         colors: ['#ffd84f', '#fff4bf', '#fffbe0'],
-        hair: { base: '#e0ad16', highlight: '#ffe07a', shadow: '#936400', line: '#a97a04' },
+        hair: { base: '#e0ad16', highlight: '#ffe07a', shadow: '#936400' },
         eye: '#2f9b6b',
         aura: { color: '#ffe066', color2: '#fff9d6', glow: 'rgba(255,230,120,.7)', scale: 1.12, opacity: 0.5 },
         hairPose: { lift: 0.32, spread: 0.1, flow: 0.05, rigidity: 0.68, float: 0.03, energy: 0.74 },
@@ -186,7 +190,7 @@
         name: 'Super Saiyan 3',
         dot: '#ffe97a',
         colors: ['#ffe97a', '#fffbe0', '#fff6b8'],
-        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00', line: '#a37600' }, // intensified, still curly/textured
+        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00' }, // intensified
         eye: '#2aa86f',
         aura: { color: '#ffe97a', color2: '#fffbe6', glow: 'rgba(255,240,150,.76)', scale: 1.26, opacity: 0.58 },
         hairPose: { lift: 0.52, spread: 0.18, flow: 0.08, rigidity: 0.5, float: 0.06, energy: 1.0 },
@@ -195,7 +199,7 @@
         name: 'Super Saiyan God',
         dot: '#ff4d6d',
         colors: ['#ff4d6d', '#ff8fa3', '#ffd1dc'],
-        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220', line: '#5c1527' }, // evolved hue, same curly texture
+        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220' }, // evolved hue
         eye: '#b86a7a',
         aura: { color: '#ff4d6d', color2: '#ffd1dc', glow: 'rgba(255,77,109,.56)', scale: 1.06, opacity: 0.44 },
         hairPose: { lift: 0.1, spread: 0.04, flow: 0.05, rigidity: 0.3, float: 0.16, energy: 0.5 },
@@ -204,7 +208,7 @@
         name: 'Super Saiyan Blue',
         dot: '#3ecbff',
         colors: ['#3ecbff', '#8fe7ff', '#d7f6ff'],
-        hair: { base: '#146f9d', highlight: '#57cfff', shadow: '#0a3c58', line: '#0b4f70' },
+        hair: { base: '#146f9d', highlight: '#57cfff', shadow: '#0a3c58' },
         eye: '#2f7de1',
         aura: { color: '#3ecbff', color2: '#d7f6ff', glow: 'rgba(62,203,255,.62)', scale: 1.12, opacity: 0.48 },
         hairPose: { lift: 0.24, spread: 0.07, flow: 0.06, rigidity: 0.44, float: 0.14, energy: 0.58 },
@@ -213,7 +217,7 @@
         name: 'Ultra Instinct',
         dot: '#e8f6ff',
         colors: ['#ffffff', '#e6eef8', '#dbe6f5'],
-        hair: { base: '#dfeaf7', highlight: '#ffffff', shadow: '#9fb4c9', line: '#b3c5d8' },
+        hair: { base: '#dfeaf7', highlight: '#ffffff', shadow: '#9fb4c9' },
         eye: '#aebfce',
         aura: { color: '#e6f2ff', color2: '#ffffff', glow: 'rgba(210,235,255,.7)', scale: 1.14, opacity: 0.46 },
         hairPose: { lift: 0.18, spread: 0.05, flow: 0.04, rigidity: 0.24, float: 0.22, energy: 0.52 },
@@ -247,6 +251,26 @@
     };
   })();
   const orbitOf = (n) => SOLAR_ORBIT(n);
+
+  // Innovation Prime sites still being built. Set active: true to bring a parked site back: its card, its display
+  // and its place on the planet (space/innovation-layout.js) all follow from this list.
+  const FUTURE_FACILITIES = [
+    { id: 'cloud-station', name: 'CLOUD STATION', icon: '☁️', purpose: 'Future Cloud Engineering Projects', active: false },
+    { id: 'devops-outpost', name: 'DEVOPS OUTPOST', icon: '🛰', purpose: 'DevOps and Automation Projects', active: false },
+    { id: 'automation-lab', name: 'AUTOMATION LABS', icon: '🤖', purpose: 'Tools, Scripts, and Workflow Automation', active: true },
+  ];
+  const futureFacilitiesHTML = () => FUTURE_FACILITIES.filter((f) => f.active).map((f) => `
+                <article class="facility under-construction" data-facility="${f.id}" role="listitem" aria-disabled="true">
+                  <div class="facility-head static">
+                    <span class="facility-icon" aria-hidden="true">${f.icon}</span>
+                    <span class="facility-heading">
+                      <span class="facility-name">${f.name}</span>
+                      <span class="facility-status under-construction">Status: Under Construction</span>
+                    </span>
+                  </div>
+                  <p class="facility-label">Purpose</p>
+                  <p class="facility-summary">${f.purpose}</p>
+                </article>`).join('');
 
   const locations = [
     {
@@ -444,7 +468,7 @@
 
             <article class="facility operational" data-facility="transfer-station" role="listitem">
               <button type="button" class="facility-head" aria-expanded="false" aria-controls="facility-transfer-station">
-                <span class="facility-icon" aria-hidden="true">🛰</span>
+                <span class="facility-icon" aria-hidden="true">🚆</span>
                 <span class="facility-heading">
                   <span class="facility-name">TRANSFER STATION</span>
                   <span class="facility-project">Quick &amp; Easy File Transfer System</span>
@@ -490,44 +514,10 @@
 
             <section class="ip-future" aria-label="Future development area">
               <h3 class="ip-section-title">Future Development Area</h3>
-              <p class="ip-section-note">Additional project sites that will be unlocked as new projects are completed.</p>
+              <p class="ip-section-note">This site is still being built and will open as its projects are completed.</p>
 
               <div class="future-grid">
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">☁️</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">CLOUD STATION</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">Future Cloud Engineering Projects</p>
-                </article>
-
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🛰</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">DEVOPS OUTPOST</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">DevOps and Automation Projects</p>
-                </article>
-
-                <article class="facility under-construction" role="listitem" aria-disabled="true">
-                  <div class="facility-head static">
-                    <span class="facility-icon" aria-hidden="true">🤖</span>
-                    <span class="facility-heading">
-                      <span class="facility-name">AUTOMATION LAB</span>
-                      <span class="facility-status under-construction">Status: Under Construction</span>
-                    </span>
-                  </div>
-                  <p class="facility-label">Purpose</p>
-                  <p class="facility-summary">Tools, Scripts, and Workflow Automation</p>
-                </article>
+                ${futureFacilitiesHTML()}
               </div>
             </section>
           </div>
@@ -855,7 +845,9 @@
     root.style.setProperty('--skin-tone', c.skinTone);
     root.style.setProperty('--skin-highlight', c.skinHighlight);
     root.style.setProperty('--skin-shadow', c.skinShadow);
+    root.style.setProperty('--lip-tone', c.lip);
     root.style.setProperty('--eye-color', c.eyeColor);
+    root.style.setProperty('--outfit-shirt', c.outfit.shirt);
     root.style.setProperty('--outfit-gi', c.outfit.gi);
     root.style.setProperty('--outfit-gi-highlight', c.outfit.giHighlight);
     root.style.setProperty('--outfit-gi-shadow', c.outfit.giShadow);
@@ -867,7 +859,6 @@
     root.style.setProperty('--hair-color', c.hair.base);
     root.style.setProperty('--hair-highlight', c.hair.highlight || c.hair.base);
     root.style.setProperty('--hair-shadow', c.hair.shadow || c.hair.base);
-    root.style.setProperty('--hair-line', c.hair.line || c.hair.highlight || c.hair.base);
     if (character) {
       character.dataset.hairStyle = c.hair.style || 'spiky';
       character.dataset.hairLength = c.hair.length || 'medium';
@@ -883,14 +874,13 @@
     root.style.setProperty('--hair-color', hair.base);
     root.style.setProperty('--hair-highlight', hair.highlight || hair.base);
     root.style.setProperty('--hair-shadow', hair.shadow || hair.base);
-    root.style.setProperty('--hair-line', hair.line || hair.highlight || hair.base);
     root.style.setProperty('--eye-color', p.eye || CHARACTER_CONFIG.eyeColor);
     if (aura.color) root.style.setProperty('--form-color', aura.color);
     if (aura.color2) root.style.setProperty('--form-color-2', aura.color2);
     if (aura.glow) root.style.setProperty('--form-glow', aura.glow);
     if (aura.scale != null) root.style.setProperty('--aura-scale', String(aura.scale));
     if (aura.opacity != null) root.style.setProperty('--aura-opacity', String(aura.opacity));
-    if (space) space.applyForm(p);
+    if (space) space.applyForm(p, formId);
   }
 
   function setActiveForm(formId, opts = {}) {
@@ -913,8 +903,13 @@
   }
 
   function startTransformationSequence(formId) {
-    if (space) space.burst(formPalette(formId));
     const to = getForm(formId).id;
+    if (space) {
+      // 3D view: the director in space/powerup.js runs the timeline and reports back through spaceEvents.power
+      if (state.transformSeq && state.transformSeq.to === to) return;
+      space.transform(to, getFormProfile(to));
+      return;
+    }
     if (state.transformSeq && state.transformSeq.to === to) return;
     const from = state.selectedFormId;
     state.transformSeq = {
@@ -932,7 +927,7 @@
 
   function updateTransformationSequence(now) {
     const seq = state.transformSeq;
-    if (!seq) return;
+    if (!seq || seq.directed) return;
     const t = clamp((now - seq.start) / seq.dur, 0, 1);
     // 1. aura expands / 2. energy gathers / 3. hair rises -> driven by avatar targets using seq progress
     // 4. hair color updates
@@ -962,7 +957,7 @@
     if (to === state.selectedFormId && !state.transformSeq) {
       // small feedback re-transform
       triggerEnergyBurst();
-      if (space) space.burst(formPalette(to));
+      if (space) { space.burst(formPalette(to)); space.power.pulse(getFormProfile(to)); return; }
       spawnBurst(state.char.x, state.char.y, to, 18);
       return;
     }
@@ -1683,7 +1678,7 @@
     const tr = state.travel;
     const traveling = !!(state.traveling && tr);
     const inSeq = !!state.transformSeq;
-    const seqP = inSeq ? clamp((now - state.transformSeq.start) / state.transformSeq.dur, 0, 1) : 0;
+    const seqP = inSeq ? state.transformSeq.directed ? space.power.progress : clamp((now - state.transformSeq.start) / state.transformSeq.dur, 0, 1) : 0;
 
     // Expression system (subtle): neutral idle, focused travel, intense transform, confident arrival
     let expression = 'neutral';
@@ -2261,7 +2256,7 @@
     };
     const texts = (root, sel) => Array.from(root.querySelectorAll(sel)).map(clean).filter(Boolean);
     return Array.from(doc.content.querySelectorAll(STATION_SELECTORS[id])).map(el => {
-      const st = { kicker: loc.title, title: '', sub: '', lines: [], bullets: true };
+      const st = { kicker: loc.title, title: '', sub: '', lines: [], bullets: true, key: el.dataset.facility || '' };
       if (el.matches('.profile-lead')) {
         return { ...st, title: 'About Me', sub: PROFILE.name, lines: [clean(el.nextElementSibling)], bullets: false };
       }
@@ -3190,6 +3185,64 @@
 
   // ---- 3D space view ----------------------------------------------------------------------
   // app.js keeps owning content, forms, panels and the scouter; the engine reports where the explorer is.
+  const ELECTRIC_FORMS = { ssj2: 0.75, ssj3: 0.22 };
+  // Effects and sound choices, remembered between visits. "Reduce motion" starts with the calm version.
+  const FX_KEY = 'saiyan-fx-v1';
+  const fxSettings = (() => {
+    const calm = prefersReducedMotion();
+    const base = { cinema: !calm, shake: calm ? 0 : 1, flash: !calm, sound: true, volume: 0.7, quality: 'auto' };
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(FX_KEY) || '{}');
+      for (const k in base) if (typeof saved[k] === typeof base[k]) base[k] = saved[k];
+    } catch (err) {}
+    base.shake = clamp(base.shake, 0, 1); base.volume = clamp(base.volume, 0, 1);
+    if (!['auto', 'high', 'low'].includes(base.quality)) base.quality = 'auto';
+    return base;
+  })();
+  function changeFx(key, value) {
+    fxSettings[key] = value;
+    try { window.localStorage.setItem(FX_KEY, JSON.stringify(fxSettings)); } catch (err) {}
+    if (key === 'quality') space.power.unstrain();
+    if (key === 'sound' || key === 'volume') space.audio.refresh();
+  }
+  function initFxSettings() {
+    const box = document.getElementById('fxSettings');
+    box.hidden = false;
+    box.querySelectorAll('[data-fx]').forEach((el) => {
+      const key = el.dataset.fx;
+      if (el.type === 'checkbox') el.checked = fxSettings[key]; else el.value = String(fxSettings[key]);
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => changeFx(key, el.type === 'checkbox' ? el.checked : key === 'quality' ? el.value : Number(el.value)));
+    });
+  }
+
+  const powerCaption = document.getElementById('powerCaption');
+  const showCaption = (title, sub, live) => {
+    powerCaption.querySelector('strong').textContent = title;
+    powerCaption.querySelector('small').textContent = sub;
+    powerCaption.disabled = !live;
+    powerCaption.classList.add('on');
+  };
+  // Steps of a transformation, reported by the 3D director.
+  function onPower(step, id) {
+    const name = getForm(id).name;
+    if (step === 'start') {
+      state.transformSeq = { from: state.selectedFormId, to: id, directed: true };
+      document.body.classList.toggle('powering', space.power.locked);
+      if (space.power.locked && window.innerWidth <= 980) toggleTransformPanel(true); // small screens: clear the shot
+      if (id !== 'base') { setMissionStatus('Power Level Rising', 'travel'); showCaption(name, 'Tap or press Esc to cancel', true); }
+    } else if (step === 'change') {
+      setActiveForm(id); // hair, aura colours, header badge and scouter all switch on the blast
+      if (id !== 'base') { showCaption(name, 'Transformation complete', false); setMissionStatus(`${name} Active`, 'arriving'); }
+    } else if (step === 'control' || step === 'done' || step === 'cancel') {
+      if (step !== 'control') state.transformSeq = null;
+      if (step === 'cancel') applyFormVisualProfile(state.selectedFormId);
+      document.body.classList.remove('powering');
+      powerCaption.classList.remove('on');
+      powerCaption.disabled = true;
+      if (step !== 'control' && !state.traveling) setMissionStatus(space.insideId ? `Exploring ${getLocation(space.insideId).destLabel}` : 'Exploring Galaxy', 'normal');
+    }
+  }
+
   let spaceAvatarClock = 0;
   let spaceUiClock = 0;
   let openOnArrival = null;
@@ -3217,12 +3270,10 @@
 
     const av = state.avatar;
     const profile = getFormProfile(state.selectedFormId);
-    const seq = state.transformSeq;
     space.update(realDt, spaceControls.read(), {
       hairLift: av.lift, hairFlow: Math.max(av.flow, space.flight.speedN * 0.5 + space.flight.boostN * 0.6),
       auraOpacity: profile.aura.opacity, auraScale: profile.aura.scale,
-      transform: seq ? Math.sin(clamp((now - seq.start) / seq.dur, 0, 1) * Math.PI) : 0,
-      lightning: state.selectedFormId === 'ssj2',
+      arcs: ELECTRIC_FORMS[state.selectedFormId] || 0,
     });
     spaceHud.update(dt, { panelOpen: infoPanel.classList.contains('open') });
 
@@ -3279,6 +3330,7 @@
   }
 
   const spaceEvents = {
+    power: onPower,
     autopilot(phase, id) {
       const label = getLocation(id).destLabel;
       if (phase === 'charge') triggerEnergyBurst();
@@ -3331,7 +3383,7 @@
     const { createSpace, createControls, createHud } = await import('./space/index.js');
     if (document.fonts) await Promise.race([Promise.all(['700 40px Orbitron', '500 34px Inter'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(done => window.setTimeout(done, 1500))]);
     document.body.classList.add('space-3d'); // shows the canvas, so it has a size
-    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents });
+    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents, settings: fxSettings });
     const layer = document.getElementById('planetTags');
     spaceHud = createHud({
       engine, locations, layer,
@@ -3363,7 +3415,9 @@
     state.targetLocationId = null;
     state.visited.clear();
     space.start('about');
-    space.applyForm(getFormProfile(state.selectedFormId));
+    space.applyForm(getFormProfile(state.selectedFormId), state.selectedFormId);
+    initFxSettings();
+    powerCaption.addEventListener('click', () => { powerCaption.blur(); space.power.cancel(); });
     toggleTransformPanel(true); // keep the flight view clear; expands on demand
     if (window.matchMedia('(pointer: coarse)').matches) document.getElementById('galaxyHint').textContent = 'Drag to pan · Pinch to zoom · Tap a planet to fly there';
     window.addEventListener('resize', () => { space.resize(); updateSpaceFocus(); });
@@ -3434,9 +3488,15 @@
     }
     if (e.key === 'Escape') {
       if (space && spaceHud.helpOpen) { spaceHud.toggleHelp(false); return; }
+      if (space && space.power.stage !== 'idle' && !space.power.changed) { space.power.cancel(); return; }
       if (space && space.state.auto) { space.cancelAuto(); return; }
       if (state.mode === 'galaxy') { exitGalaxyMode(null, false); return; }
       closePanelImmediate(); toggleMenu(false);
+      return;
+    }
+    // 1 to 7 pick a form, in the order of the transformations panel
+    if (space && /^[1-7]$/.test(e.key) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)))) {
+      setForm(formOrder[Number(e.key) - 1]);
       return;
     }
     if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) {

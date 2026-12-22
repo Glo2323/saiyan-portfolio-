@@ -2,6 +2,8 @@
 // Orbital elements live on each portfolio location (app.js); this module only turns them into 3D.
 import * as T from '../vendor/three.min.js';
 import { NOISE, FULLSCREEN_VERT } from './glsl.js';
+import { MAP_GLSL, getMap } from './innovation-map.js';
+import { createGlobeWorld } from './innovation-prime.js';
 
 export const ORBIT_SCALE = 2;      // world units per orbit-map unit
 export const SUN_RADIUS = 190;
@@ -11,7 +13,7 @@ const PLANET_SCALE = 0.95;         // planet radius per unit of location.size
 export const PLANET_LOOK = {
   about: { kind: 0, atmosphere: '#5fe6ff', cloud: 0.85, tilt: 0.41, incline: 0.03, node: 0.4 },
   skills: { kind: 1, atmosphere: '#b07bff', cloud: 0.22, tilt: 0.2, incline: -0.06, node: 1.9 },
-  projects: { kind: 2, atmosphere: '#49b8ff', cloud: 0.35, tilt: 0.12, incline: 0.045, node: 3.1, tech: true },
+  projects: { kind: 2, atmosphere: '#49b8ff', cloud: 0.8, tilt: 0.12, incline: 0.045, node: 3.1, tech: true, world: true },
   learning: { kind: 3, atmosphere: '#9dff8a', cloud: 0.6, tilt: 0.5, incline: -0.05, node: 4.4, moon: true },
   leadership: { kind: 4, atmosphere: '#ffd27a', cloud: 0, tilt: 0.42, incline: 0.07, node: 5.3, ring: true },
   career: { kind: 5, atmosphere: '#ff8a5c', cloud: 0.18, tilt: 0.3, incline: -0.04, node: 0.9 },
@@ -35,6 +37,8 @@ vec2 cells(vec3 p){
   }
   return sqrt(vec2(a, b));
 }
+uniform sampler2D uRegion;
+${MAP_GLSL}
 void main(){
   vec3 p = dirFromUv(vUv); float lat = abs(p.y);
   vec3 col = vec3(0.), em = vec3(0.); float h = .5;
@@ -58,19 +62,20 @@ void main(){
     col *= 1. - edge * .55; h = n * .6 + c.x * .5 - edge * .25;
     em = vec3(.35,.95,1.) * edge * .95 + vec3(.95,.45,1.) * fine * .42 * smoothstep(.45, .6, n);
   } else if (uKind < 2.5) {               // metropolis world
-    float n = fbm(p * 2.4 + warp * .7 + 9.);
-    float land = smoothstep(.47, .5, n);
-    col = mix(vec3(.02,.09,.32), vec3(.09,.24,.5), smoothstep(.3, .48, n));
-    col = mix(col, mix(vec3(.17,.27,.42), vec3(.42,.58,.74), smoothstep(.5, .7, n)), land);
-    vec2 g = vUv * vec2(96., 48.); vec2 gf = abs(fract(g) - .5);
-    float street = smoothstep(.44, .49, max(gf.x, gf.y));
-    vec2 b = vUv * vec2(520., 260.);
-    float dense = smoothstep(.5, .66, n + noise3(p * 9.) * .16);
-    float lit = step(.58, hash13(vec3(floor(b), 3.))) * step(lat, .93);
-    col = mix(col, vec3(.6,.8,.95), street * land * .25);
-    h = land * (.45 + lit * dense * .3);
-    em = mix(vec3(.25,.9,1.), vec3(1.,.82,.5), step(.55, hash13(vec3(floor(b * .25), 1.)))) * lit * dense * land;
-    em += vec3(.1,.75,1.) * street * land * .55;
+    // An Earth-like world. From up here cities are too small to see, just as on Earth; the coast around them
+    // comes from innovation-map.js, so it is the same coast you find after entering.
+    float n = fbm(p * 2.2 + warp * .8 + 9.), dry = fbm(p * 3.1 + 40.), land = smoothstep(.485, .495, n);
+    vec2 m = ipMap(p); vec3 home = abs(m.x) < 1040. && abs(m.y) < 1040. ? texture2D(uRegion, ipUv(m)).rgb : vec3(0.);
+    float local = smoothstep(1020., 760., length(m)), shore = smoothstep(.7, .95, home.r);
+    land = mix(land, shore, local); n = mix(n, mix(.44, .52 + (n - .5) * .3, shore), local); dry = mix(dry, dry * .8, local);
+    col = mix(vec3(.02,.09,.24), vec3(.06,.27,.42), smoothstep(.36, .49, n));
+    vec3 soil = mix(vec3(.16,.27,.12), vec3(.3,.38,.17), smoothstep(.35, .6, dry));
+    soil = mix(soil, vec3(.66,.56,.37), smoothstep(.52, .64, dry) * smoothstep(.75, .3, lat));
+    soil = mix(soil, vec3(.46,.4,.33), smoothstep(.58, .68, n));
+    soil *= .78 + .44 * fbm(p * 26.);
+    col = mix(col, soil, land);
+    col = mix(col, vec3(.93,.97,1.), smoothstep(.86, .92, lat + (warp - .5) * .3));
+    h = land * (.35 + (n - .48) * 2.4 + fbm(p * 18.) * .12);
   } else if (uKind < 3.5) {               // jungle proving ground
     float n = fbm(p * 3. + warp * 1.1 + 21.), r = abs(fbm(p * 4.2 + warp + 5.) - .47);
     col = mix(vec3(.07,.24,.1), vec3(.38,.6,.24), smoothstep(.32, .68, n));
@@ -102,6 +107,13 @@ void main(){
   }
   gl_FragColor = uEmissive > .5 ? vec4(em, 1.) : vec4(col, clamp(h, 0., 1.));
 }`;
+
+const CLOUD_DECK = /* glsl */`
+#define OCTAVES 5
+varying vec2 vUv; ${NOISE}
+float puff(vec3 p){ float big = noise3(p * .0042 + 3.); return smoothstep(.55, .76, fbm(p * .013) * .72 + big * .42); }
+void main(){ float phi = vUv.x * 6.2831853, th = (1. - vUv.y) * 3.14159265; vec3 p = vec3(-cos(phi) * sin(th), cos(th), sin(phi) * sin(th)) * 1900.;
+  gl_FragColor = vec4(puff(p), puff(p + vec3(9., 5., 7.)), 0., 1.); }`;
 
 const PLANET_VERT = /* glsl */`
 varying vec2 vUv; varying vec3 vN; varying vec3 vE; varying vec3 vW;
@@ -224,7 +236,7 @@ export function orbitPoint(loc, angle, out) {
   return out.applyAxisAngle(_axis.set(Math.cos(look.node), 0, Math.sin(look.node)), look.incline);
 }
 
-export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
+export function createSolarSystem(renderer, locations, { quality = 1, getStations } = {}) {
   const scene = new T.Scene();
   const texW = quality > 0.8 ? 2048 : 1024;
   const glow = glowTexture();
@@ -275,16 +287,19 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
 
   const sphere = new T.SphereGeometry(1, quality > 0.8 ? 96 : 64, quality > 0.8 ? 64 : 40);
   const shell = new T.SphereGeometry(1, 48, 32);
+  const region = getMap(quality).mask;
   const planets = locations.map((loc, index) => {
     const look = PLANET_LOOK[loc.id];
     const radius = loc.size * PLANET_SCALE;
     const uniforms = {
-      uMap: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 0 } }, texW, texW / 2) },
-      uGlow: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 1 } }, texW, texW / 2) },
+      uMap: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 0 }, uRegion: { value: region } }, texW, texW / 2) },
+      uGlow: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 1 }, uRegion: { value: region } }, texW, texW / 2) },
       uAmbient: { value: 0 }, uCloud: { value: cloudTex }, uCloudAmt: { value: look.cloud }, uCloudShift: { value: index * 0.17 },
       uTexel: { value: new T.Vector2(1.5 / texW, 3 / texW) }, uAtmo: { value: new T.Vector3(...hex(look.atmosphere)) },
       uCenter: { value: new T.Vector3() }, uRingN: { value: new T.Vector3(0, 1, 0) }, uRing: { value: look.ring ? 1 : 0 }, uRadius: { value: radius },
     };
+    // cloud cover (red) and its self-shadow (green) for flying above and below; see innovation-prime.js
+    if (look.world) uniforms.uDeck = { value: bake(renderer, CLOUD_DECK, {}, texW, texW / 2) };
     const group = new T.Group();
     const tilt = new T.Group();
     tilt.rotation.z = look.tilt;
@@ -302,6 +317,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
     const spinners = [];
     if (look.ring) tilt.add(makeRing(radius, uniforms));
     if (look.tech) spinners.push(...makeTech(tilt, radius));
+    const world = look.world ? createGlobeWorld({ surface, tilt, pos: group.position, quality, stations: () => getStations(loc.id) }) : null;
     if (look.moon) spinners.push(makeMoon(group, radius));
     scene.add(group);
 
@@ -315,7 +331,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
     orbit.frustumCulled = false;
     scene.add(orbit);
 
-    const planet = { id: loc.id, loc, look, radius, group, surface, orbit, uniforms, atmo: atmoUniforms, spinners, ringMesh: tilt, pos: group.position, delta: new T.Vector3(), spin: (Math.PI * 2) / (loc.rotDuration * 3), ready: false };
+    const planet = { id: loc.id, loc, look, radius, group, surface, orbit, uniforms, atmo: atmoUniforms, spinners, world, ringMesh: tilt, pos: group.position, delta: new T.Vector3(), spin: (Math.PI * 2) / (loc.rotDuration * 3), ready: false };
     if (look.ring) uniforms.uRingN.value.set(0, 1, 0).applyEuler(tilt.rotation);
     return planet;
   });
@@ -339,6 +355,7 @@ export function createSolarSystem(renderer, locations, { quality = 1 } = {}) {
         p.surface.rotation.y += p.spin * dt;
         p.uniforms.uCloudShift.value += dt * 0.0012;
         for (const s of p.spinners) s.obj.rotation[s.axis] += s.rate * dt;
+        if (p.world) p.world.update(time);
       }
       sunMat.uniforms.uTime.value = time;
       starMat.uniforms.uTime.value = time;
@@ -368,7 +385,7 @@ function makeRing(radius, planetUniforms) {
 
 function makeTech(parent, radius) {
   const out = [];
-  const ringMat = new T.MeshBasicMaterial({ color: '#55dcff', transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
+  const ringMat = new T.MeshBasicMaterial({ color: '#55dcff', transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false });
   [[1.42, 0.35, 0.05], [1.58, -0.5, -0.035]].forEach(([k, tilt, rate]) => {
     const holder = new T.Group();
     holder.rotation.x = tilt;

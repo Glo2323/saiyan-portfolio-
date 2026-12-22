@@ -40,7 +40,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 ### Travel & character
 - Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
 - After landing, the character stays anchored to the planet and inherits its orbital motion.
-- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same outfit, skin, curly hair, and form profiles.
+- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same blazer, skin tone, middle-parted two-strand twists, and form profiles. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when he turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
 - Seven transformable forms with distinct hair, aura, and eye colors:
 
   | Form | Name |
@@ -52,6 +52,15 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
   | `god` | Super Saiyan God |
   | `blue` | Super Saiyan Blue |
   | `ui` | Ultra Instinct |
+
+### Transformations (3D view)
+- Pick a form from the panel or press **1** to **7**. The sequence runs build-up, surge, change, reveal, then hands control back; **Esc** cancels before the change.
+- Each form has its own hair shape, stance, flame aura, camera move, shockwaves and sound (`space/forms.js`, `space/audio.js`).
+- Near the ground: dust, floating rocks, glowing cracks, and an energy wave that lights buildings, flickers streetlights, pulses railway lights, rattles loose props and parts the clouds. In open space: spherical shockwaves, energy streams, and a ripple along a nearby planet's atmosphere.
+- On autopilot, during planet entry and in the Galaxy Overview the form changes without taking over the camera.
+- **Effects & sound** in the panel sets cinematic camera, shake, flashes, sound, volume and quality. `prefers-reduced-motion` starts with camera, shake and flashes off.
+- All sound is synthesised in the browser; no audio files are used.
+- To make something in a new scene react in a special way, tag its material: `material.userData.surge = 'lamp' | 'rail' | 'loose' | 'machine' | 'leaf'`. Everything else catches the light automatically.
 
 ### Polish
 - Form-reactive aura, rim light, speed glow, landing impact, and energy particle effects.
@@ -101,7 +110,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 | --- | --- |
 | Travel to a planet | Click a planet, or a destination in the Scouter |
 | Open the Scouter | `Scouter` button (header) |
-| Transform | Bottom-right **Saiyan Transformations** panel |
+| Transform | **Saiyan Transformations** panel, or keys `1` to `7` (`Esc` cancels) |
 | Close panels / guide | `Esc` |
 
 ---
@@ -136,7 +145,18 @@ saiyan-portfolio/
 │   ├── flight.js           # Flight model and chase camera
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
+│   ├── hair.js             # The two-strand twists: layout, motion and shading
+│   ├── forms.js            # How each form powers up: timing, pose, hair, aura, camera
+│   ├── powerup.js          # Transformation director: timeline, camera, world and screen effects
+│   ├── aura.js             # Flame aura, motes, electrical arcs
+│   ├── surge.js            # Makes any scene react to a transformation
+│   ├── audio.js            # Synthesised transformation sound
 │   ├── interiors.js        # Planet interior environments and stations
+│   ├── innovation-prime.js # Innovation Prime: the round world, natural from orbit, cities once inside
+│   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs
+│   ├── innovation-layout.js # Site map and railway routes
+│   ├── innovation-map.js   # Coastlines, districts and parks around the cities
+│   ├── innovation-kit.js   # Track, train, window and street building blocks
 │   ├── effects.js          # Trail, sparks, speed dust, cloud veil
 │   ├── hud.js              # Planet tags, prompts, flight readout
 │   ├── glsl.js             # Shared shader helpers
@@ -203,6 +223,7 @@ Push to `main` and let Render deploy the latest commit (or trigger a manual depl
 - **`PROFILE`** (`app.js`) — name, title, bio, mission, values, facts, power level, and GitHub / LinkedIn / resume links.
 - **`locations`** (`app.js`) — one entry per planet: title, labels, category, orbit index, size, and panel content. The 3D scenes and interiors are generated from these.
 - **`CHARACTER_CONFIG` / `formProfiles`** (`app.js`) — avatar look and per-form colors, aura, and hair pose, shared by the 2D avatar and the 3D Saiyan.
+- **`FUTURE_FACILITIES`** (`app.js`) — Innovation Prime sites still being built. Cloud Station and DevOps Outpost are parked here; set `active: true` to bring one back.
 - **`WORLD_W` / `WORLD_H` / `SUN`** (`app.js`) and **`ORBIT_SCALE` / `SUN_RADIUS` / `PLANET_LOOK`** (`space/solar-system.js`) — world scale, sun, orbits, and planet appearance.
 - **`SOLAR_MU` / `SOLAR_ORBIT`** (`app.js`) — orbital radii and speed scaling.
 

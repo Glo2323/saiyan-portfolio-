@@ -14,17 +14,18 @@
   --form-color-2: #ffffff;
   --form-glow: rgba(235, 245, 255, 0.42);
   /* Avatar customization defaults (overridden by JS config/form profiles) */
-  --skin-tone: #7a4a2e;
-  --skin-highlight: #94603f;
-  --skin-shadow: #5a331d;
+  --skin-tone: #7d5138;
+  --skin-highlight: #a5714e;
+  --skin-shadow: #573525;
   --eye-color: #4a2f1b;
   --hair-color: #0b0b0d;
   --hair-highlight: #2a2e39;
   --hair-shadow: #040407;
-  --hair-line: #3d4554;
-  --outfit-gi: #1a212c;
-  --outfit-gi-highlight: #354052;
-  --outfit-gi-shadow: #070a10;
+  --outfit-gi: #17181c;
+  --outfit-gi-highlight: #2a2c33;
+  --outfit-shirt: #f1f1ef;
+  --lip-tone: #9c5f50;
+  --outfit-gi-shadow: #060709;
   --outfit-accent: #1ea7ff;
   --outfit-accent-light: #7fd3ff;
   --outfit-boots: #090c11;
@@ -339,7 +340,7 @@ body.galaxy-mode .galaxy-hint { opacity: 1; }
   font-weight: 700;
   letter-spacing: 0.32em;
   fill: rgba(255, 232, 180, 0.72);
-  paint-order: stroke;
+ 
   stroke: rgba(0,0,0,0.35);
   stroke-width: 3px;
   stroke-linejoin: round;
@@ -895,23 +896,27 @@ body[data-form="ssj2"] .character-wrap .ssj2-lightning { opacity: 1; }
   stroke-width: 0.3;
   transition: fill 0.35s ease, filter 0.35s ease;
 }
-/* curly/coily texture: overlapping forms read as dense, textured hair (identifiable silhouette) */
-.character-wrap[data-hair-style="curly"] .hair-back-group { opacity: 0.98; }
-.character-wrap[data-hair-style="curly"] .hair-mid-group .hair-shape { stroke: rgba(0,0,0,0.08); }
-.character-wrap[data-hair-style="curly"] .hair-front-group .hair-shape { stroke: rgba(255,255,255,0.06); }
-.character-wrap[data-hair-style="curly"] .hair-texture { opacity: 0.85; }
-.hair-texture {
-  fill: none;
-  stroke: var(--hair-line, var(--hair-highlight));
-  stroke-width: 0.7;
-  stroke-linecap: round;
-  opacity: 0;
-  transition: stroke 0.35s ease, opacity 0.35s ease;
-  pointer-events: none;
+/* two-strand twists: they hang at rest; the powered forms gather them into locks that bounce with the aura */
+.twist { fill: var(--hair-color); stroke: var(--hair-shadow); stroke-width: 0.35; stroke-linejoin: round; transition: fill 0.35s ease, stroke 0.35s ease; }
+.twist-groove { fill: none; stroke: var(--hair-shadow); stroke-width: 0.4; stroke-linecap: round; transition: stroke 0.35s ease; }
+.twist-shine { fill: none; stroke: var(--hair-highlight); stroke: color-mix(in srgb, var(--hair-highlight) 62%, #fff); stroke-width: 0.42; stroke-linecap: round; opacity: 0.6; transition: stroke 0.35s ease; }
+.hair-part { fill: none; stroke: var(--skin-tone); stroke-width: 0.7; stroke-linecap: round; }
+.twists-down, .twists-up { transition: opacity 0.35s ease; }
+.twists-up { opacity: 0; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="ssj3"], [data-form="blue"], [data-form="ui"]) .twists-up { opacity: 1; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="blue"], [data-form="ui"]) .twists-down, body[data-form="ssj3"] :is(.hair-mid-group, .hair-front-group) .twists-down { opacity: 0; }
+.lock { transform-origin: 60px 36px; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="ssj3"], [data-form="blue"], [data-form="ui"]) .lock { animation: lock-bounce var(--beat, 0.67s) calc(var(--i) * var(--beat, 0.67s) * -0.09) infinite; }
+body[data-form="ssj2"] { --beat: 0.5s; }
+body[data-form="ssj3"] { --beat: 1s; }
+body[data-form="blue"] { --beat: 0.8s; }
+body[data-form="ui"] { --beat: 1.8s; }
+@keyframes lock-bounce {
+  0%, 100% { transform: scale(1.03, 0.94) skewX(-1.5deg); }
+  18% { transform: scale(0.97, 1.07) skewX(1.5deg); animation-timing-function: ease-out; }
+  55% { transform: scale(1.02, 0.97) skewX(0.8deg); }
 }
-.hair-shade { fill: none; stroke: rgba(0,0,0,0.34); stroke-width: 0.9; stroke-linecap: round; opacity: 0.55; }
-.hair-sheen { fill: none; stroke: rgba(255,255,255,0.26); stroke-width: 0.8; stroke-linecap: round; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
-.character-wrap[data-hair-style="curly"] .hair-sheen { opacity: 0.9; }
+@media (prefers-reduced-motion: reduce) { .lock { animation: none !important; } }
 /* jacket/outfit details (jacket-based aesthetic preserved; accents react to the active form) */
 .jacket-panel { transition: fill 0.35s ease; }
 .jacket-rim { transition: opacity 0.3s ease, stroke 0.3s ease; }
@@ -940,8 +945,7 @@ body[data-form="ssj2"] .character-wrap .ssj2-lightning { opacity: 1; }
     translateY(calc(var(--hair-lift) * -3.2px))
     scale(calc(1 + var(--hair-spread) * 0.06), calc(1 + var(--hair-lift) * 0.04));
 }
-.hair-bang-l, .hair-bang-r { transform-box: fill-box; transform-origin: 60px 26px; }
-/* Form-driven hair evolution: the same curly foundation gains volume/lift, never swapped out */
+/* Form-driven hair evolution: the same twists gain volume and lift, never swapped out */
 body[data-form="ssj3"] .character-wrap .hair-back-group {
   transform:
     translate(calc(var(--hair-sway) * 0.35px), calc(var(--hair-float) * -0.35px))

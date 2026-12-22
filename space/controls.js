@@ -1,3 +1,5 @@
+import { MAX_PITCH } from './flight.js';
+
 // Flight input: keyboard, mouse and touch, merged into one state object per frame.
 const KEYS = {
   KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -28,6 +30,12 @@ export function createControls({ surface, engine, isBlocked, isOverview, onActio
   const release = () => { held.clear(); Object.assign(touch, { x: 0, y: 0, up: false, down: false, boost: false }); };
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
+
+  // A mouse click leaves focus on the button, where Space would press it again instead of climbing.
+  document.addEventListener('click', (e) => {
+    const b = e.detail > 0 && !isBlocked() && e.target.closest && e.target.closest('button');
+    if (b && b === document.activeElement) b.blur();
+  });
 
   // Drag steers the flight path; right-drag (or any drag on autopilot) looks around without steering.
   const f = engine.flight;
@@ -61,17 +69,19 @@ export function createControls({ surface, engine, isBlocked, isOverview, onActio
     if (!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+    const first = !drag.moved;
     drag.moved = true;
     drag.x = e.clientX; drag.y = e.clientY;
+    if (first) return; // the drag threshold itself must not jolt the view
     if (isOverview()) { engine.panOverview(dx, dy); return; }
-    const k = e.pointerType === 'mouse' ? 0.0042 : 0.0062;
+    const k = e.pointerType === 'mouse' ? 0.0052 : 0.0072;
     if (drag.look || engine.state.auto || engine.busy) {
       f.look.held = true;
       f.look.yaw -= dx * k;
-      f.look.pitch = Math.max(-1.2, Math.min(1.2, f.look.pitch - dy * k));
+      f.look.pitch = Math.max(-MAX_PITCH - f.aimPitch, Math.min(MAX_PITCH - f.aimPitch, f.look.pitch - dy * k));
     } else {
       f.aimYaw -= dx * k;
-      f.aimPitch = Math.max(-1.3, Math.min(1.3, f.aimPitch - dy * k));
+      f.aimPitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, f.aimPitch - dy * k));
     }
   });
   const zoom = (factor, x, y) => {

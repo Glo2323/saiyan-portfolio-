@@ -59,7 +59,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - Near the ground: dust, floating rocks, glowing cracks, and an energy wave that lights buildings, flickers streetlights, pulses railway lights, rattles loose props and parts the clouds. In open space: spherical shockwaves, energy streams, and a ripple along a nearby planet's atmosphere.
 - On autopilot, during planet entry and in the Galaxy Overview the form changes without taking over the camera.
 - **Effects & sound** in the panel sets cinematic camera, shake, flashes, sound, volume and quality. `prefers-reduced-motion` starts with camera, shake and flashes off.
-- All sound is synthesised in the browser; no audio files are used.
+- Sound is synthesised in the browser. `RECORDED` in `space/audio.js` can name a recording for a form, kept in `assets/audio/`. It plays in place of the synthesised burst, lined up so its hit lands on the change, and the synthesised burst plays whenever the file is missing.
 - To make something in a new scene react in a special way, tag its material: `material.userData.surge = 'lamp' | 'rail' | 'loose' | 'machine' | 'leaf'`. Everything else catches the light automatically.
 
 ### Polish
@@ -150,7 +150,7 @@ saiyan-portfolio/
 │   ├── powerup.js          # Transformation director: timeline, camera, world and screen effects
 │   ├── aura.js             # Flame aura, motes, electrical arcs
 │   ├── surge.js            # Makes any scene react to a transformation
-│   ├── audio.js            # Synthesised transformation sound
+│   ├── audio.js            # Transformation sound: synthesiser and recordings
 │   ├── interiors.js        # Planet interior environments and stations
 │   ├── innovation-prime.js # Innovation Prime: the round world, natural from orbit, cities once inside
 │   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs

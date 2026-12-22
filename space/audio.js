@@ -1,5 +1,6 @@
-// Transformation sound, synthesised live with Web Audio. Every sound here is original and built from oscillators
-// and noise; there are no samples and nothing is taken from the show.
+// Transformation sound. The synthesiser below builds every sound from oscillators and noise with Web Audio. Where RECORDED
+// names a sound file for a form, that recording takes the place of the synthesised burst; if the file is missing or
+// still loading, the synthesised burst plays instead.
 //
 // Voices: a sub rumble, a pulsing "charge" roar that climbs with the build-up, electrical crackle, a layered burst at the
 // moment of change, a continuous aura hum, and the planet's own low rumble when the ground is near.
@@ -12,6 +13,13 @@ export const VOICE = {
   blue: { charge: { f: [98, 392], wave: 'triangle', beat: [4, 16], cut: [380, 4200], air: 0.5, shimmer: 0.7 }, burst: { sub: 128, len: 2.3, bright: 8200, hits: 2 }, hum: { f: [147, 220, 294], cut: 1100, beat: 4.5, level: 0.4, air: 0.4 }, crackle: 0, room: 0.5, hush: true },
   ui:   { charge: { f: [220, 330], wave: 'sine', beat: [0.7, 1.4], cut: [600, 2600], air: 0.3, shimmer: 1 }, burst: { sub: 62, len: 4, bright: 3400, hits: 1, bell: [523.3, 784, 1174.7, 1568] }, hum: { f: [131, 196, 294, 392], cut: 900, beat: 0.35, level: 0.32, air: 0.28 }, crackle: 0, room: 0.85, hush: true },
 };
+
+// Recordings per form. hit: seconds into the file where the change happens, what comes before it plays during the
+// build-up; gain matches loudness between files; rest: level of the long tail once the aura hum has taken over.
+const saiyan = { file: 'saiyan.mp3', hit: 0.08, gain: 0.85, rest: 0.55 };
+const divine = { file: 'saiyan-god.mp3', hit: 0.805, gain: 2.2, rest: 1 };
+const instinct = { file: 'ultra-instinct.mp3', hit: 1.395, gain: 2, rest: 1 };
+export const RECORDED = { ssj: saiyan, ssj2: saiyan, ssj3: saiyan, god: divine, blue: divine, ui: instinct };
 
 let noiseCache = null;
 function noiseBuffer(ctx) {
@@ -51,6 +59,14 @@ export function createSynth(ctx, out) {
     }
   }
 
+  // the ground answering the blast
+  function rumble(to, t, ground, tier) {
+    if (ground <= 0.05) return;
+    const g = gain(0, to), f = filter('lowpass', 150, 0.9, g);
+    noise(f, t, t + 3.4, 0.45);
+    g.gain.setValueAtTime(1.7 * ground * (0.4 + tier), t + 0.05); g.gain.exponentialRampToValueAtTime(EPS, t + 1.6 + tier * 1.7); f.frequency.exponentialRampToValueAtTime(60, t + 3);
+  }
+
   return {
     // Rises for `dur` seconds and peaks exactly when the form changes. Returns a handle that can fade it out early.
     charge(id, t, dur, { ground = 0, tier = 0.5 } = {}) {
@@ -77,13 +93,30 @@ export function createSynth(ctx, out) {
       return { bus, end: stop + 0.6 };
     },
 
+    // The quiet part of a recording before its hit, ending at `t`.
+    lead(id, buffer, t) {
+      const R = RECORDED[id], bus = gain(1, dry), from = Math.max(0, R.hit - Math.max(0, t - ctx.currentTime)), n = ctx.createBufferSource();
+      n.buffer = buffer; n.connect(gain(R.gain, bus)); n.start(t - (R.hit - from), from, R.hit - from);
+      return { bus, nodes: [n] };
+    },
+    // The recording from its hit on, over the form's own electricity and the shaking ground.
+    recorded(id, buffer, t, { ground = 0, tier = 0.5 } = {}) {
+      const V = VOICE[id], R = RECORDED[id], bus = gain(1, dry), g = gain(R.gain, bus), n = ctx.createBufferSource(), long = buffer.duration - R.hit;
+      g.gain.setValueAtTime(R.gain, t + 1.2); g.gain.linearRampToValueAtTime(R.gain * R.rest, t + 2.6);
+      g.gain.setValueAtTime(R.gain * R.rest, t + Math.max(2.6, long - 1.4)); g.gain.linearRampToValueAtTime(0, t + Math.max(2.7, long));
+      n.buffer = buffer; n.connect(g); n.start(t, R.hit);
+      if (V.crackle) crackle(bus, t + 0.12, t + 1.5, V.crackle * 0.8, 0.9);
+      rumble(bus, t, ground * 0.7, tier);
+      return { bus, nodes: [n] };
+    },
+
     burst(id, t, { ground = 0, tier = 0.5 } = {}) {
       const V = VOICE[id], B = V.burst, bus = gain(1.7, dry), send = gain(V.room, verb); bus.connect(send);
       for (let h = 0; h < B.hits; h++) this.boom(t + h * 0.42, h ? 0.55 : 1, B, bus);
       if (B.bell) B.bell.forEach((f, i) => { const g = gain(0, bus), at = t + 0.05 + i * 0.09; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.13 / (1 + i * 0.4), at + 0.02); g.gain.exponentialRampToValueAtTime(EPS, at + 3.4 - i * 0.4); osc('sine', f, g, at, at + 3.5); osc('sine', f * 2.003, gain(0.25, g), at, at + 3.5); });
       if (id === 'god' || id === 'ui' || id === 'blue') VOICE[id].hum.f.forEach((f, i) => { const g = gain(0, bus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1, t + 0.25); g.gain.exponentialRampToValueAtTime(EPS, t + B.len); const c = filter('lowpass', 1500, 0.7, g); osc('triangle', f * 2, c, t, t + B.len).detune.value = i * 5 - 6; });
       if (V.crackle) crackle(bus, t + 0.12, t + 1.5, V.crackle * 0.8, 0.9);
-      if (ground > 0.05) { const g = gain(0, bus), f = filter('lowpass', 150, 0.9, g); noise(f, t, t + 3.4, 0.45); g.gain.setValueAtTime(1.7 * ground * (0.4 + tier), t + 0.05); g.gain.exponentialRampToValueAtTime(EPS, t + 1.6 + tier * 1.7); f.frequency.exponentialRampToValueAtTime(60, t + 3); }
+      rumble(bus, t, ground, tier);
       return { bus, end: t + 5 };
     },
     boom(t, k, B, to = dry) {
@@ -114,7 +147,7 @@ export function createSynth(ctx, out) {
 
 // Live playback: starts on the visitor's own click, follows the settings, and goes quiet in a hidden tab.
 export function createAudio(settings) {
-  let ctx = null, master = null, synth = null, rise = null, aura = null, zap = 0, wantHum = 'base';
+  let ctx = null, master = null, synth = null, rise = null, lead = null, shot = null, aura = null, zap = 0, wantHum = 'base';
   const level = () => (settings.sound ? settings.volume : 0);
   function ready() {
     if (!settings.sound) return false;
@@ -130,6 +163,18 @@ export function createAudio(settings) {
     return true;
   }
   const now = () => ctx.currentTime + 0.012;
+  // Recordings are fetched the first time a form that uses them starts to build, and kept.
+  const files = new Map(); // name -> { buffer, ready }
+  function recording(id) {
+    const R = RECORDED[id];
+    if (!R) return null;
+    if (!files.has(R.file)) {
+      const f = { buffer: null };
+      f.ready = fetch(new URL(`../assets/audio/${R.file}`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && ctx.decodeAudioData(b)).then((b) => { f.buffer = b; }).catch(() => {});
+      files.set(R.file, f);
+    }
+    return files.get(R.file);
+  }
   // Fade a voice out, then unplug it so nothing keeps running.
   function drop(voice, time) {
     if (!voice) return;
@@ -137,13 +182,25 @@ export function createAudio(settings) {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + time);
     window.setTimeout(() => { if (voice.nodes) for (const n of voice.nodes) try { n.stop(); } catch (_) {} voice.bus.disconnect(); }, time * 1000 + 120);
   }
+  function quiet(time) { drop(rise, time); drop(lead, time); rise = lead = null; } // whatever is building up
   const api = {
     get context() { return ctx; },
-    charge(id, dur, env) { if (!ready()) return; drop(rise, 0.1); if (aura) aura.bus.gain.linearRampToValueAtTime(aura.level * 0.4, now() + 0.4); rise = synth.charge(id, now(), Math.max(dur, 0.1), env); },
-    burst(id, env) { if (!ready()) return; const old = rise; rise = null; drop(old, 0.3); const b = synth.burst(id, now(), env); window.setTimeout(() => b.bus.disconnect(), 6500); },
+    charge(id, dur, env) {
+      if (!ready()) return;
+      quiet(0.1); drop(shot, 0.6); shot = null;
+      if (aura) aura.bus.gain.linearRampToValueAtTime(aura.level * 0.4, now() + 0.4);
+      const at = now() + Math.max(dur, 0.1), mine = rise = synth.charge(id, now(), Math.max(dur, 0.1), env), rec = recording(id);
+      if (rec) rec.ready.then(() => { if (rec.buffer && rise === mine && at - ctx.currentTime > 0.05) lead = synth.lead(id, rec.buffer, at); });
+    },
+    burst(id, env) {
+      if (!ready()) return;
+      quiet(0.3); drop(shot, 0.3);
+      const rec = recording(id), b = shot = rec && rec.buffer ? synth.recorded(id, rec.buffer, now(), env) : synth.burst(id, now(), env);
+      window.setTimeout(() => b.bus.disconnect(), 6500);
+    },
     pulse() { if (ready()) synth.boom(now(), 0.32, { sub: 90, len: 0.8, bright: 2200 }); },
-    cancel() { if (!ctx) return; drop(rise, 0.35); rise = null; if (aura) aura.bus.gain.linearRampToValueAtTime(aura.level, now() + 0.6); },
-    powerDown() { if (!ready()) return; drop(rise, 0.1); rise = null; synth.powerDown(now()); },
+    cancel() { if (!ctx) return; quiet(0.35); if (aura) aura.bus.gain.linearRampToValueAtTime(aura.level, now() + 0.6); },
+    powerDown() { if (!ready()) return; quiet(0.1); drop(shot, 0.4); shot = null; synth.powerDown(now()); },
     hum(id) {
       wantHum = id;
       if (aura) { drop(aura, 0.8); aura = null; }
@@ -158,7 +215,7 @@ export function createAudio(settings) {
     // settings changed
     refresh() {
       if (ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
-      if (!settings.sound) { if (ctx) { drop(rise, 0.1); drop(aura, 0.1); rise = aura = null; window.setTimeout(() => { if (!settings.sound) ctx.suspend(); }, 300); } }
+      if (!settings.sound) { if (ctx) { quiet(0.1); drop(shot, 0.1); drop(aura, 0.1); shot = aura = null; window.setTimeout(() => { if (!settings.sound) ctx.suspend(); }, 300); } }
       else if (!aura && VOICE[wantHum]) api.hum(wantHum);
     },
   };

@@ -132,28 +132,32 @@
 
   // Character configuration (easy to modify/customize later). Avoid hardcoded appearance values elsewhere.
   const CHARACTER_CONFIG = {
-    skinTone: '#7a4a2e',      // medium-to-deep brown
-    skinHighlight: '#94603f',
-    skinShadow: '#5a331d',
+    skinTone: '#7d5138',      // medium brown
+    skinHighlight: '#a5714e',
+    skinShadow: '#573525',
+    lip: '#9c5f50',
     eyeColor: '#4a2f1b',      // dark brown eyes
     outfit: {
-      gi: '#1a212c',          // tailored black explorer jacket
-      giHighlight: '#354052',  // fabric top-light
-      giShadow: '#070a10',     // deep fold shadow
+      gi: '#17181c',          // black blazer
+      giHighlight: '#2a2c33',  // fabric top-light
+      giShadow: '#060709',     // deep fold shadow
+      lapel: '#1c1d22',
+      shirt: '#f1f1ef',
+      pants: '#1c1d22',
       accent: '#1ea7ff',       // blue energy/tech accents
       accentLight: '#7fd3ff',
       boots: '#090c11',
-      bootsLight: '#1c2430',
+      bootsLight: '#24262c',
     },
     hair: {
-      style: 'curly',         // dense medium-length textured curly/coily
+      style: 'locs',          // middle-parted locs, jaw length
       length: 'medium',
       base: '#0b0b0d',        // natural dark black
       highlight: '#2a2e39',
       shadow: '#040407',
     },
     // Per-form visual profile (aura/hair/lighting/behavior). Palette drives trail, bursts, hyperspace.
-    // Hairstyle remains identifiable in every transformation: same curly/coily silhouette evolves (energized/lifted/sharpened/recolored), never replaced.
+    // Hairstyle remains identifiable in every transformation: the same middle-parted locs rise, lengthen and change colour, never replaced.
     formProfiles: {
       base: {
         name: 'Base Form',
@@ -168,7 +172,7 @@
         name: 'Super Saiyan',
         dot: '#ffd84f',
         colors: ['#ffd84f', '#fff0a8', '#fff7d1'],
-        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00', line: '#a57200' }, // energized golden curls
+        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00', line: '#a57200' }, // golden locs
         eye: '#2f7f5f',
         aura: { color: '#ffd84f', color2: '#fff4bf', glow: 'rgba(255,216,79,.62)', scale: 1.02, opacity: 0.42 },
         hairPose: { lift: 0.22, spread: 0.08, flow: 0.05, rigidity: 0.6, float: 0.02, energy: 0.48 },
@@ -186,7 +190,7 @@
         name: 'Super Saiyan 3',
         dot: '#ffe97a',
         colors: ['#ffe97a', '#fffbe0', '#fff6b8'],
-        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00', line: '#a37600' }, // intensified, still curly/textured
+        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00', line: '#a37600' }, // intensified
         eye: '#2aa86f',
         aura: { color: '#ffe97a', color2: '#fffbe6', glow: 'rgba(255,240,150,.76)', scale: 1.26, opacity: 0.58 },
         hairPose: { lift: 0.52, spread: 0.18, flow: 0.08, rigidity: 0.5, float: 0.06, energy: 1.0 },
@@ -195,7 +199,7 @@
         name: 'Super Saiyan God',
         dot: '#ff4d6d',
         colors: ['#ff4d6d', '#ff8fa3', '#ffd1dc'],
-        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220', line: '#5c1527' }, // evolved hue, same curly texture
+        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220', line: '#5c1527' }, // evolved hue
         eye: '#b86a7a',
         aura: { color: '#ff4d6d', color2: '#ffd1dc', glow: 'rgba(255,77,109,.56)', scale: 1.06, opacity: 0.44 },
         hairPose: { lift: 0.1, spread: 0.04, flow: 0.05, rigidity: 0.3, float: 0.16, energy: 0.5 },
@@ -841,7 +845,9 @@
     root.style.setProperty('--skin-tone', c.skinTone);
     root.style.setProperty('--skin-highlight', c.skinHighlight);
     root.style.setProperty('--skin-shadow', c.skinShadow);
+    root.style.setProperty('--lip-tone', c.lip);
     root.style.setProperty('--eye-color', c.eyeColor);
+    root.style.setProperty('--outfit-shirt', c.outfit.shirt);
     root.style.setProperty('--outfit-gi', c.outfit.gi);
     root.style.setProperty('--outfit-gi-highlight', c.outfit.giHighlight);
     root.style.setProperty('--outfit-gi-shadow', c.outfit.giShadow);

@@ -1,8 +1,10 @@
-// The 3D Saiyan: same outfit, skin, curly hair and form profiles as the SVG avatar (CHARACTER_CONFIG),
+// The 3D pilot, modelled on Messi: middle-parted locs, black blazer over an open white collar. Colours and form
+// profiles are shared with the SVG avatar (CHARACTER_CONFIG),
 // built as a small jointed rig so poses can blend between hover, flight, boost, braking and power-up.
 import * as T from '../vendor/three.min.js';
 import { createAura } from './aura.js';
 import { formFx } from './forms.js';
+import { createLocs } from './locs.js';
 
 const damp = (c, t, dt, s) => c + (t - c) * (1 - Math.exp(-dt / s));
 
@@ -21,6 +23,8 @@ const POSES = {
   open: { shX: [0.12, 0.12], shZ: [0.62, 0.62], el: [-0.24, -0.24], hip: [0.04, -0.3], hipZ: [0.06, 0.06], kn: [0.08, 0.62], head: -0.12 },
 };
 
+const BROW = 0.033;
+
 export function createSaiyan(config) {
   const root = new T.Group();      // world position + orientation
   const body = new T.Group();      // idle bob / pose offset
@@ -30,53 +34,29 @@ export function createSaiyan(config) {
   ramp.minFilter = ramp.magFilter = T.NearestFilter;
   ramp.needsUpdate = true;
   const rim = { value: new T.Color('#eaf6ff') }, rimAmt = { value: 0.35 };
-  const hairU = { uLift: { value: 0 }, uFlow: { value: 0 }, uTime: { value: 0 } };
+  const locs = createLocs();
 
   function toon(color, extra = {}, hair = false) {
     const m = new T.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
     m.onBeforeCompile = (s) => {
       s.uniforms.uRim = rim;
       s.uniforms.uRimAmt = rimAmt;
-      s.fragmentShader = 'uniform vec3 uRim; uniform float uRimAmt;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
-        'float rimK = pow(1. - max(dot(normalize(normal), normalize(vViewPosition)), 0.), 2.6); outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>');
-      if (hair === 'lock') {
-        Object.assign(s.uniforms, hairU, lockU);
-        s.vertexShader = `attribute vec3 curl, outward; attribute vec4 lk; attribute float mane; uniform float uLift, uFlow, uTime, uLen, uUp, uThick, uMane, uDrift;
-          vec3 strandAt(float t, vec3 dir, float len){
-            vec3 p = curl + dir * len * t;
-            if (mane > .5) p = curl + outward * vec3(.07, 0., .07) * sin(min(t * 2.2, 1.57)) * step(.001, len) + vec3(outward.x * .1, -len, -.16 * len) * t * (.55 + .45 * t) + vec3(0., .05, -.05) * sin(t * 3.14) * step(.001, len);
-            float w = uTime * mix(5.5, 1.5, uDrift) + lk.w * 6.28 + t * 4.;
-            p += vec3(sin(w), 0., cos(w * .8)) * t * t * (.008 + uDrift * .035 + uLift * .006) * step(.001, len) * (1. + mane * 1.6);
-            p += vec3(0., -1.15, -.18) * uFlow * len * t * t * (mane > .5 ? .35 : .95); return p; }
-` + s.vertexShader.replace('#include <beginnormal_vertex>', `
-          float lkT = lk.z, crown = smoothstep(-.35, .55, outward.y);
-          float lkLen = mane > .5 ? uMane * (.5 + .34 * lk.w) : uLen * (.6 + .75 * lk.w) * (.5 + .5 * crown) * (1. + uLift * .25);
-          vec3 lkDir = normalize(mix(outward, vec3(outward.x * .75, 1., outward.z * .6 - .2), uUp * (.4 + .6 * crown)));
-          vec3 lkP = strandAt(lkT, lkDir, lkLen), lkF = normalize(strandAt(lkT + .06, lkDir, lkLen) - strandAt(lkT - .06, lkDir, lkLen) + lkDir * 1e-4);
-          vec3 lkA = normalize(cross(lkF, vec3(.31, .17, .93))), lkB = cross(lkF, lkA); vec3 lkN = lkA * lk.x + lkB * lk.y;
-          float lkR = (mane > .5 ? .04 : .05 * (.75 + .5 * lk.w)) * uThick * pow(max(1. - lkT, 0.), mane > .5 ? .6 : .85) * (1. + .13 * sin(lkT * 24. + lk.w * 9. + atan(lk.y, lk.x))) * smoothstep(0., .03, lkLen);
-          vec3 objectNormal = normalize(lkN + lkF * .25);`).replace('#include <begin_vertex>', 'vec3 transformed = lkP + lkN * lkR;');
-      } else if (hair) {
-        Object.assign(s.uniforms, hairU);
-        s.vertexShader = 'attribute vec3 curl; uniform float uLift, uFlow, uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `
-          vec3 transformed = position; vec3 local = position - curl;
-          float top = smoothstep(-.02, .16, curl.y);
-          transformed = curl + local * (1. + vec3(-.12, .75, -.12) * uLift * top);
-          transformed.y += uLift * top * (.05 + curl.y * .75);
-          transformed.xz += curl.xz * uLift * .12;
-          transformed.y -= uFlow * .06 * top; transformed.z -= uFlow * (.05 + top * .05);
-          transformed.x += sin(uTime * 5. + curl.y * 20.) * .004 * (uFlow + uLift);`);
-      }
+      // `centroid` keeps the rim from sparkling along triangle edges
+      s.vertexShader = 'centroid varying float vFacing;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFacing = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));');
+      s.fragmentShader = 'centroid varying float vFacing; uniform vec3 uRim; uniform float uRimAmt;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
+        'float rimK = pow(clamp(1. - vFacing, 0., 1.), 2.6); outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>');
+      if (hair) locs.shade(s);
     };
-    m.customProgramCacheKey = () => (hair ? `saiyan-hair-${hair}` : 'saiyan-toon');
+    m.customProgramCacheKey = () => (hair ? 'saiyan-locs' : 'saiyan-toon');
     return m;
   }
 
   const c = config;
   const mat = {
-    skin: toon(c.skinHighlight), jacket: toon(c.outfit.giHighlight), jacketDark: toon(c.outfit.gi), tee: toon('#232a35'), pants: toon('#20262f'),
-    boot: toon('#465368'), white: toon('#eef2f8'), accent: new T.MeshBasicMaterial({ color: c.outfit.accent }), accentLight: new T.MeshBasicMaterial({ color: c.outfit.accentLight }),
-    hair: toon(c.hair.base, {}, true), eye: new T.MeshBasicMaterial({ color: '#f4f5f8' }), iris: new T.MeshBasicMaterial({ color: c.eyeColor }), brow: toon(c.hair.shadow), mouth: new T.MeshBasicMaterial({ color: '#4b2415' }),
+    skin: toon(c.skinHighlight), lip: toon(c.lip, { side: T.DoubleSide }), jacket: toon(c.outfit.giHighlight, { side: T.DoubleSide }), lapel: toon(c.outfit.lapel, { side: T.DoubleSide }), shirt: toon(c.outfit.shirt, { side: T.DoubleSide }),
+    pants: toon(c.outfit.pants), boot: toon(c.outfit.bootsLight), sole: toon('#3a3d44'), accent: new T.MeshBasicMaterial({ color: c.outfit.accent }), accentLight: new T.MeshBasicMaterial({ color: c.outfit.accentLight }),
+    hair: toon(c.hair.base, {}, true), scalp: toon(c.hair.base), part: toon(c.skinTone), eye: new T.MeshBasicMaterial({ color: '#f1efee' }), iris: new T.MeshBasicMaterial({ color: c.eyeColor }), pupil: new T.MeshBasicMaterial({ color: '#0c0807' }), glint: new T.MeshBasicMaterial({ color: '#ffffff' }),
+    brow: toon(c.hair.shadow), lash: new T.MeshBasicMaterial({ color: '#1d110c' }), shade: toon(c.skinTone), throat: toon(c.skinHighlight, { side: T.DoubleSide }), teeth: new T.MeshBasicMaterial({ color: '#f3eee6', side: T.DoubleSide }),
   };
   const add = (parent, geo, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
     const m = new T.Mesh(geo, material);
@@ -90,33 +70,54 @@ export function createSaiyan(config) {
   const joint = (parent, x, y, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const V = (pts) => pts.map(([x, y]) => new T.Vector2(x, y));
 
-  // torso: dark tee under an open explorer jacket
-  add(body, new T.LatheGeometry(V([[0, -0.08], [0.13, -0.06], [0.135, 0.06], [0.155, 0.25], [0.185, 0.42], [0.15, 0.53], [0.055, 0.58]]), 20), mat.tee, 0, 0, 0, 1, 1, 0.68);
-  const gap = 0.62;
-  const jacket = add(body, new T.LatheGeometry(V([[0.178, -0.13], [0.168, -0.02], [0.163, 0.08], [0.182, 0.24], [0.222, 0.4], [0.212, 0.49], [0.15, 0.555], [0.09, 0.59], [0.085, 0.64]]), 26, gap / 2, Math.PI * 2 - gap), mat.jacket, 0, 0, 0, 1, 1, 0.72);
-  mat.jacket.side = T.DoubleSide;
-  const seam = new T.CapsuleGeometry(0.0065, 0.5, 3, 6);
-  add(body, seam, mat.accent, 0, 0.24, -0.137).rotation.x = -0.08; // spine piping
-  add(body, new T.TorusGeometry(0.056, 0.0075, 6, 28), mat.accentLight, 0, 0.37, -0.166).rotation.x = 0.03;
-  add(body, new T.CircleGeometry(0.024, 6), mat.accent, 0, 0.37, -0.172).rotation.y = Math.PI;
+  // torso: white shirt, collar open, under a black blazer fastened at the waist
+  add(body, new T.LatheGeometry(V([[0, -0.08], [0.13, -0.06], [0.135, 0.06], [0.155, 0.25], [0.185, 0.42], [0.15, 0.53], [0.086, 0.572]]), 24), mat.shirt, 0, 0, 0, 1, 1, 0.68);
+  // [radius, height, half-angle of the front opening]
+  const BLAZER = [[0.196, -0.2, 0.5], [0.186, -0.12, 0.26], [0.17, -0.02, 0.07], [0.168, 0.03, 0.05], [0.172, 0.1, 0.09], [0.186, 0.24, 0.19], [0.216, 0.39, 0.27], [0.21, 0.48, 0.32], [0.158, 0.55, 0.48], [0.11, 0.59, 0.8], [0.096, 0.628, 1.05]];
+  const onBlazer = (y, turn, out = 0) => { // a point on the blazer, `turn` radians round from its front edge
+    let i = 0; while (i < BLAZER.length - 2 && BLAZER[i + 1][1] < y) i++;
+    const [r0, y0, g0] = BLAZER[i], [r1, y1, g1] = BLAZER[i + 1], k = (y - y0) / (y1 - y0), r = r0 + (r1 - r0) * k + out, a = g0 + (g1 - g0) * k + turn;
+    return [Math.sin(a) * r, y, Math.cos(a) * r * 0.72];
+  };
+  const sheet = (rows) => { // a surface through rows of points
+    const g = new T.BufferGeometry(), n = rows[0].length, idx = [];
+    for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const p = i * n + j; idx.push(p, p + 1, p + n, p + 1, p + n + 1, p + n); }
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(rows.flat(2)), 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  const around = Array.from({ length: 29 }, (_, i) => i / 28);
+  add(body, sheet(BLAZER.map(([r, y, g]) => around.map((k) => { const a = g + (Math.PI * 2 - 2 * g) * k; return [Math.sin(a) * r, y, Math.cos(a) * r * 0.72]; }))), mat.jacket);
+  const flip = (rows, s) => rows.map((row) => row.map(([x, y, z]) => [x * s, y, z]));
   for (const s of [-1, 1]) {
-    add(body, new T.CapsuleGeometry(0.0055, 0.42, 3, 6), mat.accent, s * 0.062, 0.2, 0.128).rotation.x = 0.06;
-    add(body, ball, mat.jacket, s * 0.205, 0.465, 0, 0.074, 0.066, 0.074);
+    // lapel, notch, collar
+    const lapel = Array.from({ length: 9 }, (_, i) => { const k = i / 8, y = 0.035 + k * 0.385, w = 0.36 * Math.sin(Math.min(1, k * 1.05) * 1.5) ** 0.8; return [0, 0.5, 1].map((j) => onBlazer(y + j * k * 0.012, w * j, 0.007 + 0.004 * Math.sin(j * 3))); });
+    const collar = Array.from({ length: 6 }, (_, i) => { const k = i / 5, y = 0.442 + k * 0.165; return [0, 0.5, 1].map((j) => onBlazer(y - j * 0.012, (0.27 + 0.25 * k) * j, 0.008)); });
+    add(body, sheet(flip(lapel, s)), mat.lapel); add(body, sheet(flip(collar, s)), mat.lapel);
+    // shirt collar points
+    add(body, sheet(flip([[[0.012, 0.566, 0.087], [0.053, 0.643, 0.028]], [[0.05, 0.522, 0.108], [0.077, 0.6, 0.03]]], s)), mat.shirt);
+    add(body, ball, mat.jacket, s * 0.186, 0.458, 0, 0.074, 0.066, 0.074);
+    add(body, new T.BoxGeometry(0.055, 0.008, 0.01), mat.lapel, s * 0.112, -0.03, 0.1).rotation.y = s * 0.75; // pocket
   }
-  add(body, new T.TorusGeometry(0.128, 0.022, 8, 24), mat.jacketDark, 0, -0.055, 0, 1, 0.72, 1.2).rotation.x = Math.PI / 2;
-  add(body, new T.BoxGeometry(0.055, 0.04, 0.02), mat.accentLight, 0, -0.055, 0.108);
-  add(body, ball, mat.pants, 0, -0.11, 0, 0.142, 0.1, 0.105);
-  add(body, new T.CylinderGeometry(0.048, 0.055, 0.13, 12), mat.skin, 0, 0.61, 0);
+  add(body, new T.CylinderGeometry(0.06, 0.066, 0.075, 20, 1, true, 0.75, Math.PI * 2 - 1.5), mat.shirt, 0, 0.608, 0, 1, 1, 0.96);
+  add(body, sheet([[[-0.02, 0.6, 0.06], [0.02, 0.6, 0.06]], [[-0.013, 0.565, 0.0905], [0.013, 0.565, 0.0905]], [[-0.001, 0.525, 0.1125], [0.001, 0.525, 0.1125]]]), mat.throat); // open collar
+  for (let i = 0; i < 4; i++) add(body, ball, mat.sole, 0, 0.47 - i * 0.085, [0.124, 0.124, 0.116, 0.108][i], 0.0055, 0.0055, 0.003);
+  add(body, ball, mat.lapel, 0.012, 0.012, 0.126, 0.009, 0.009, 0.005);
+  add(body, new T.CapsuleGeometry(0.0055, 0.4, 3, 6), mat.accent, 0, 0.22, -0.137).rotation.x = -0.08; // energy line and emblem down the back
+  add(body, new T.TorusGeometry(0.056, 0.0065, 6, 28), mat.accentLight, 0, 0.37, -0.166).rotation.x = 0.03;
+  add(body, new T.CircleGeometry(0.022, 6), mat.accent, 0, 0.37, -0.172).rotation.y = Math.PI;
+  add(body, ball, mat.pants, 0, -0.11, 0, 0.142, 0.1, 0.1);
+  add(body, new T.CylinderGeometry(0.046, 0.056, 0.2, 16), mat.skin, 0, 0.635, 0);
 
   // arms
   const arms = [-1, 1].map((s) => {
     const sh = joint(body, s * 0.222, 0.462);
-    add(sh, new T.CapsuleGeometry(0.056, 0.2, 5, 12), mat.jacket, 0, -0.13);
-    add(sh, new T.CapsuleGeometry(0.005, 0.16, 3, 6), mat.accent, s * 0.057, -0.13);
+    add(sh, new T.CapsuleGeometry(0.053, 0.2, 5, 12), mat.jacket, 0, -0.13);
+    add(sh, ball, mat.jacket, 0, -0.016, 0, 0.0545, 0.056, 0.056);
     const el = joint(sh, 0, -0.27);
     add(el, new T.CapsuleGeometry(0.047, 0.17, 5, 12), mat.jacket, 0, -0.1);
-    add(el, new T.CylinderGeometry(0.052, 0.05, 0.045, 14), mat.jacketDark, 0, -0.205);
-    add(el, new T.TorusGeometry(0.052, 0.006, 6, 18), mat.accent, 0, -0.21).rotation.x = Math.PI / 2;
+    add(el, new T.CylinderGeometry(0.05, 0.049, 0.05, 14), mat.jacket, 0, -0.2);
+    add(el, new T.CylinderGeometry(0.043, 0.043, 0.03, 14), mat.shirt, 0, -0.228);
+    add(el, new T.TorusGeometry(0.0495, 0.0035, 6, 20), mat.accent, 0, -0.218).rotation.x = Math.PI / 2;
     add(el, ball, mat.skin, 0, -0.272, 0.004, 0.044, 0.052, 0.05);
     add(el, ball, mat.skin, -s * 0.03, -0.265, 0.032, 0.016, 0.032, 0.018);
     return { sh, el, s };
@@ -128,60 +129,43 @@ export function createSaiyan(config) {
     add(hip, new T.CapsuleGeometry(0.075, 0.27, 5, 12), mat.pants, 0, -0.17);
     const kn = joint(hip, 0, -0.37);
     add(kn, new T.CapsuleGeometry(0.058, 0.27, 5, 12), mat.pants, 0, -0.17);
-    add(kn, new T.CapsuleGeometry(0.0045, 0.24, 3, 6), mat.accent, s * 0.058, -0.17);
-    add(kn, new T.CylinderGeometry(0.058, 0.062, 0.08, 14), mat.boot, 0, -0.34);
+    add(kn, new T.CylinderGeometry(0.057, 0.066, 0.12, 14), mat.pants, 0, -0.325);
     add(kn, ball, mat.boot, 0, -0.395, 0.035, 0.06, 0.042, 0.108);
-    add(kn, new T.BoxGeometry(0.105, 0.018, 0.2), mat.white, 0, -0.428, 0.033);
+    add(kn, new T.BoxGeometry(0.105, 0.018, 0.2), mat.sole, 0, -0.428, 0.033);
     add(kn, new T.BoxGeometry(0.109, 0.006, 0.204), mat.accent, 0, -0.419, 0.033);
     return { hip, kn, s };
   });
 
   // head
-  const neck = joint(body, 0, 0.66);
+  const neck = joint(body, 0, 0.688);
   const head = joint(neck, 0, 0.13);
-  add(head, ball, mat.skin, 0, 0, 0, 0.108, 0.138, 0.118);
-  add(head, ball, mat.skin, 0, -0.07, 0.022, 0.078, 0.072, 0.088);
-  add(head, ball, mat.skin, 0, -0.022, 0.119, 0.014, 0.022, 0.016);
-  add(head, new T.CapsuleGeometry(0.0045, 0.032, 3, 6), mat.mouth, 0, -0.078, 0.107).rotation.z = Math.PI / 2;
+  add(head, faceGeometry(), mat.skin);
+  // smile: lips either side of the teeth
+  const lipLine = (rows) => sheet(rows.map(([y, z, w, bow]) => Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1; return [k * w, y + 0.013 * k * k - bow * Math.exp(-k * k * 22) - 0.002 * Math.cos(k * 1.5), z + 0.002 - 0.0125 * k * k]; })));
+  add(head, lipLine([[-0.0705, 0.1, 0.035, 0], [-0.0815, 0.1, 0.031, 0]]), mat.teeth);
+  add(head, lipLine([[-0.0605, 0.0975, 0.038, 0.0025], [-0.0665, 0.105, 0.0385, 0.0012], [-0.0725, 0.102, 0.0375, 0]]), mat.lip);
+  add(head, lipLine([[-0.0795, 0.101, 0.0355, 0], [-0.087, 0.106, 0.031, 0], [-0.0955, 0.096, 0.024, 0]]), mat.lip);
   const brows = [];
   for (const s of [-1, 1]) {
-    add(head, ball, mat.skin, s * 0.108, -0.01, -0.004, 0.016, 0.03, 0.022);
-    add(head, ball, mat.eye, s * 0.041, 0.006, 0.098, 0.023, 0.014, 0.012);
-    add(head, ball, mat.iris, s * 0.04, 0.006, 0.106, 0.0115, 0.012, 0.007);
-    const b = add(head, new T.CapsuleGeometry(0.0058, 0.036, 3, 6), mat.brow, s * 0.042, 0.034, 0.108);
-    b.rotation.z = Math.PI / 2 - s * 0.12;
+    add(head, ball, mat.skin, s * 0.103, -0.012, -0.006, 0.013, 0.028, 0.02); // ear
+    add(head, ball, mat.shade, s * 0.0095, -0.0415, 0.1225, 0.0048, 0.0026, 0.004); // nostril
+    add(head, ball, mat.eye, s * 0.039, 0.008, 0.0875, 0.0205, 0.0126, 0.013).rotation.y = s * 0.25;
+    add(head, ball, mat.iris, s * 0.0392, 0.0085, 0.097, 0.0102, 0.0108, 0.0055);
+    add(head, ball, mat.pupil, s * 0.0393, 0.0085, 0.1006, 0.005, 0.0054, 0.0026);
+    add(head, ball, mat.glint, s * 0.0393 + 0.0035, 0.0125, 0.1026, 0.0019);
+    const lid = add(head, new T.TorusGeometry(0.0212, 0.0024, 6, 14, Math.PI * 0.86), mat.lash, s * 0.039, 0.004, 0.0945, 1, 0.8, 1); // upper lid
+    lid.rotation.set(-0.12, s * 0.25, 0.22);
+    const b = add(head, new T.CapsuleGeometry(0.0068, 0.04, 3, 8), mat.brow, s * 0.042, BROW, 0.0972, 0.85, 1, 0.55);
+    b.rotation.set(0, s * 0.3, Math.PI / 2 - s * 0.04, 'YXZ');
     brows.push({ b, s });
   }
 
-  // hair: dense curls over the scalp, one merged mesh; form energy lifts them in the vertex shader
-  const curls = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  let seed = 7;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 230; i++) {
-    const y = 1 - (i / 229) * 1.55, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * golden;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const hairline = z > 0.35 ? 0.5 : z > -0.1 ? 0.12 : -0.42;
-    if (y < hairline) continue;
-    const size = 0.026 + rnd() * 0.017, k = 1.07 + rnd() * 0.12;
-    const p = new T.Vector3(x * 0.116 * k, y * 0.14 * k + 0.008, z * 0.126 * k - 0.006);
-    const g = new T.IcosahedronGeometry(size, 1);
-    g.scale(1, 0.9 + rnd() * 0.35, 1);
-    g.translate(p.x, p.y, p.z);
-    const n = g.attributes.position.count, at = new Float32Array(n * 3);
-    for (let j = 0; j < n; j++) at.set([p.x, p.y, p.z], j * 3);
-    g.setAttribute('curl', new T.BufferAttribute(at, 3));
-    curls.push(g);
-  }
-  add(head, T.mergeGeometries(curls), mat.hair);
-
-  // locks: energised strands that grow out of the same curls, so each form reshapes the hairstyle instead of replacing it.
-  // The mane locks stay hidden except for Super Saiyan 3.
-  const lockU = { uLen: { value: 0 }, uUp: { value: 0.3 }, uThick: { value: 1 }, uMane: { value: 0 }, uDrift: { value: 0 } };
-  const locks = add(head, lockGeometry(), toon(c.hair.base, {}, 'lock'));
-  locks.castShadow = false;
-  locks.frustumCulled = false;
-  locks.visible = false;
+  // hair
+  add(head, locs.scalp, mat.scalp);
+  add(head, locs.part, mat.part);
+  const hair = add(head, locs.locs, mat.hair);
+  hair.castShadow = false;
+  hair.frustumCulled = false;
   let hairFx = formFx('base').hair, preview = 0;
   const hairBase = { color: new T.Color(), glow: new T.Color(), ahead: new T.Color('#fff') };
 
@@ -191,25 +175,26 @@ export function createSaiyan(config) {
   const cur = JSON.parse(JSON.stringify(POSES.hover));
   let burst = 0;
 
-  function lockGeometry() {
-    const RINGS = 6, SIDES = 6, pos = [], rootAt = [], outward = [], lk = [], mane = [], idx = [];
-    const strand = (x, y, z, isMane) => {
-      const start = lk.length / 4, r = rnd(), at = [x * 0.112, y * 0.135 + 0.008, z * 0.122 - 0.006];
-      for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
-        const a = (j / SIDES) * Math.PI * 2;
-        pos.push(...at); rootAt.push(...at); outward.push(x, y, z); lk.push(Math.cos(a), Math.sin(a), i / RINGS, r); mane.push(isMane ? 1 : 0);
-        if (i < RINGS) { const p = start + i * SIDES + j, q = start + i * SIDES + ((j + 1) % SIDES); idx.push(p, q, p + SIDES, q, q + SIDES, p + SIDES); }
+  // One smooth head: long oval, soft cheekbones, narrow chin, straight nose.
+  function faceGeometry() {
+    const g = new T.SphereGeometry(1, 56, 44), p = g.attributes.position, bump = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
+    for (let i = 0; i < p.count; i++) {
+      const nx = p.getX(i), ny = p.getY(i), nz = p.getZ(i), low = Math.max(0, -ny);
+      let x = nx * 0.1 * (1 + 0.2 * bump(low, 0, 0.66, 0, 0.3, 1) - 0.1 * low ** 4), y = ny * (ny < 0 ? 0.146 : 0.139), z = nz * (nz > 0 ? 0.112 : 0.118) * (1 - 0.1 * low * low);
+      if (nz > 0) {
+        const ax = Math.abs(x), front = Math.min(1, nz * 1.6);
+        let d = -0.007 * bump(ax, y, 0.041, 0.006, 0.02, 0.017);          // eye sockets
+        d += 0.005 * bump(ax, y, 0.055, -0.03, 0.022, 0.024);            // cheekbones
+        d += 0.0155 * bump(x, y, 0, -0.008, 0.0105, 0.03);               // bridge
+        d += 0.0185 * bump(x, y, 0, -0.034, 0.0135, 0.0125);             // tip
+        d += 0.0125 * bump(ax, y, 0.0165, -0.036, 0.0085, 0.0095);         // wings
+        d += 0.006 * bump(x, y, 0, -0.078, 0.034, 0.024);                // mouth
+        d += 0.009 * bump(x, y, 0, -0.125, 0.028, 0.02);                 // chin
+        z += d * front;
       }
-    };
-    for (let i = 0; i < 52; i++) {
-      const y = 0.99 - (i / 51) * 1.3, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * golden + 0.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (y < (z > 0.35 ? 0.55 : z > -0.1 ? 0.2 : -0.3)) continue;
-      strand(x, y, z, false);
+      p.setXYZ(i, x, y, z);
     }
-    for (let i = 0; i < 54; i++) { const a = Math.PI * (1.02 + 0.96 * rnd()), y = 0.55 - rnd() * 1.0, r = Math.sqrt(1 - y * y); strand(Math.cos(a) * r, y, Math.sin(a) * r, true); }
-    const g = new T.BufferGeometry(), attr = (name, data, n) => g.setAttribute(name, new T.BufferAttribute(new Float32Array(data), n));
-    attr('position', pos, 3); attr('normal', outward, 3); attr('curl', rootAt, 3); attr('outward', outward, 3); attr('lk', lk, 4); attr('mane', mane, 1);
-    g.setIndex(idx);
+    g.computeVertexNormals();
     return g;
   }
 
@@ -249,19 +234,19 @@ export function createSaiyan(config) {
       neck.rotation.set(cur.head * 0.5, s.look * 0.5 + s.turn * 0.3, 0);
       head.rotation.set(cur.head * 0.5, s.look * 0.5, -s.bank * 0.2);
       body.position.y = 0.02 + w * 0.045 * idle;
-      brows.forEach(({ b, s: side }) => { b.rotation.z = Math.PI / 2 - side * (0.12 + s.focus * 0.32); b.position.y = 0.034 - s.focus * 0.008; });
+      brows.forEach(({ b, s: side }) => { b.rotation.z = Math.PI / 2 - side * (0.04 + s.focus * 0.34); b.position.y = BROW - s.focus * 0.007; });
 
-      hairU.uTime.value = time;
-      hairU.uLift.value = s.hairLift;
-      hairU.uFlow.value = s.hairFlow;
+      const H = hairFx, k = locs.uniforms;
+      k.uTime.value = s.still ? 0 : time;
+      k.uLift.value = s.hairLift;
+      k.uFlow.value = s.hairFlow;
+      k.uTurn.value = damp(k.uTurn.value, Math.max(-1, Math.min(1, s.turn || 0)), dt, 0.18);
 
-      // form hair: strands ease in and out, and flash the coming colour during the build-up
-      const H = hairFx, k = lockU;
-      for (const [u, v] of [[k.uLen, H.len], [k.uUp, H.up], [k.uThick, H.thick], [k.uMane, H.mane * 0.92], [k.uDrift, H.drift]]) u.value = damp(u.value, v, dt, 0.16);
-      locks.visible = k.uLen.value > 0.004 || k.uMane.value > 0.01;
+      // the locs ease between draped and risen, and take on the coming colour during the build-up
+      for (const [n, v] of [['uRise', H.rise], ['uLen', H.len], ['uUp', H.up], ['uThick', H.thick], ['uMane', H.mane * 0.92], ['uDrift', H.drift], ['uBang', H.bang || 0]]) k[n].value = damp(k[n].value, v, dt, 0.16);
       brows.forEach(({ b }) => { b.visible = H.brow > 0.5; });
       preview = damp(preview, s.preview || 0, dt, 0.05);
-      for (const m of [mat.hair, locks.material]) { m.color.copy(hairBase.color).lerp(hairBase.ahead, preview); m.emissive.copy(hairBase.glow).lerp(hairBase.ahead, preview * 0.7); }
+      for (const m of [mat.hair, mat.scalp]) { m.color.copy(hairBase.color).lerp(hairBase.ahead, preview); m.emissive.copy(hairBase.glow).lerp(hairBase.ahead, preview * 0.7); }
 
       const shake = s.still ? 0 : (s.tremble || 0) * 0.016;
       body.position.x = Math.sin(time * 71) * shake; body.position.y += Math.sin(time * 83 + 1) * shake;

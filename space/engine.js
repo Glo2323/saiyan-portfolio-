@@ -29,7 +29,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
   const camera = new T.PerspectiveCamera(58, 1, 0.3, 60000);
   const solar = createSolarSystem(renderer, locations, { quality, getStations });
-  const saiyan = createSaiyan(characterConfig);
+  const saiyan = createSaiyan(characterConfig, quality);
   const flight = createFlight();
   const chase = createChaseCamera(camera);
   const trail = createTrail();
@@ -539,7 +539,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const pose = { ...power.poses, hover: (1 - sN) * (1 - charge) * rest, fly: sN * (1 - bN) * (1 - slow01) * rest, boost: bN * (1 - slow01) * rest, brake: slow01 * 0.9 * rest };
       pose.charge = (pose.charge || 0) + charge * rest;
       saiyan.update(dt, S.time, pose, {
-        ...avatar, ...show, px: renderer.domElement.height, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, show.charge), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
+        ...avatar, ...show, vel: flight.vel, px: renderer.domElement.height, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, show.charge), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
         look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
       });
 

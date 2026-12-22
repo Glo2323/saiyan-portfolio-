@@ -1,6 +1,7 @@
 // The Saiyan aura: a flame sheet that always faces the camera, a flowing shell for depth, rising motes and arcs.
 // Everything animates on the GPU; the CPU only eases a few uniforms between forms.
 import * as T from '../vendor/three.min.js';
+import { beatAt } from './hair.js';
 import { NOISE } from './glsl.js';
 
 const damp = (c, t, dt, s) => c + (t - c) * (1 - Math.exp(-dt / s));
@@ -141,7 +142,7 @@ export function createAura() {
   let arcClock = 0;
   group.add(sheet, shell, motes, arcs.mesh);
 
-  const cur = { height: 1, width: 1, speed: 1, power: 0, motes: 0, moteSpeed: 0.6, moteSize: 0.7, pulse: 0 };
+  const cur = { height: 1, width: 1, speed: 1, power: 0, motes: 0, moteSpeed: 0.6, moteSize: 0.7, pulse: 0, beat: 0.5 };
   let fx = null, power = 0.05, grow = 0.7, pulseClock = 0;
   const strike = (amount) => {
     for (let i = 0; i < arcs.count; i++) {
@@ -155,6 +156,7 @@ export function createAura() {
   return {
     group, uniforms: u,
     get power() { return power; },
+    get phase() { return pulseClock; }, // the beat, in cycles; the hair bounces to it
     // Colours and shape for a form. The shape eases in, so one aura flows into the next.
     applyForm(profile, formFx) { fx = formFx; u.uA.value.set(profile.aura.color); u.uB.value.set(profile.aura.color2); },
     // Colour the build-up in the colour of the form being reached for.
@@ -164,8 +166,8 @@ export function createAura() {
       const a = (s.shape || fx).aura, k = s.still ? 0.35 : 1;
       for (const key in cur) cur[key] = damp(cur[key], a[key], dt, 0.35);
       for (const [key, un] of [['detail', u.uDetail], ['jag', u.uJag], ['body', u.uBody], ['swirl', u.uSwirl]]) un.value = damp(un.value, a[key], dt, 0.35);
-      pulseClock += dt * (1.1 + s.charge * 2.4);
-      const beat = s.still ? 0 : Math.pow(Math.max(0, Math.sin(pulseClock * 2.2)), 6) * cur.pulse;
+      pulseClock += dt * cur.beat * (1 + s.charge * 0.7);
+      const beat = s.still ? 0 : beatAt(pulseClock) * cur.pulse * (s.gentle ? 0.4 : 1);
       const want = cur.power * (0.82 + s.speed * 0.2) + s.speed * 0.2 + s.charge * 0.75 + s.burst * 0.9 + beat * 0.3;
       power = damp(power, want, dt, 0.1);
       grow = damp(grow, 0.86 + s.speed * 0.06 + s.charge * 0.3 + s.burst * 0.55 + beat * 0.07, dt, 0.09);

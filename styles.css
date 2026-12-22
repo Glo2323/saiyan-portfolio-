@@ -21,7 +21,6 @@
   --hair-color: #0b0b0d;
   --hair-highlight: #2a2e39;
   --hair-shadow: #040407;
-  --hair-line: #3d4554;
   --outfit-gi: #17181c;
   --outfit-gi-highlight: #2a2c33;
   --outfit-shirt: #f1f1ef;
@@ -897,15 +896,27 @@ body[data-form="ssj2"] .character-wrap .ssj2-lightning { opacity: 1; }
   stroke-width: 0.3;
   transition: fill 0.35s ease, filter 0.35s ease;
 }
-/* locs: thick rounded strands with a twist drawn along them; draped at rest, standing in the powered forms */
-.loc { fill: none; stroke: var(--hair-color); stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.35s ease; }
-.loc-edge { fill: none; stroke: var(--hair-shadow); stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.35s ease; }
-.loc-twist { fill: none; stroke: var(--hair-line, var(--hair-highlight)); stroke-width: 1.5; stroke-dasharray: 0.7 1.3; opacity: 0.6; transition: stroke 0.35s ease; }
-.loc-part { fill: none; stroke: var(--skin-tone); stroke-width: 0.7; stroke-linecap: round; }
-.locs-down, .locs-up { transition: opacity 0.35s ease; }
-.locs-up { opacity: 0; }
-body:is([data-form="ssj"], [data-form="ssj2"], [data-form="ssj3"], [data-form="blue"], [data-form="ui"]) .locs-up { opacity: 1; }
-body:is([data-form="ssj"], [data-form="ssj2"], [data-form="blue"], [data-form="ui"]) .locs-down, body[data-form="ssj3"] :is(.hair-mid-group, .hair-front-group) .locs-down { opacity: 0; }
+/* two-strand twists: they hang at rest; the powered forms gather them into locks that bounce with the aura */
+.twist { fill: var(--hair-color); stroke: var(--hair-shadow); stroke-width: 0.35; stroke-linejoin: round; transition: fill 0.35s ease, stroke 0.35s ease; }
+.twist-groove { fill: none; stroke: var(--hair-shadow); stroke-width: 0.4; stroke-linecap: round; transition: stroke 0.35s ease; }
+.twist-shine { fill: none; stroke: var(--hair-highlight); stroke: color-mix(in srgb, var(--hair-highlight) 62%, #fff); stroke-width: 0.42; stroke-linecap: round; opacity: 0.6; transition: stroke 0.35s ease; }
+.hair-part { fill: none; stroke: var(--skin-tone); stroke-width: 0.7; stroke-linecap: round; }
+.twists-down, .twists-up { transition: opacity 0.35s ease; }
+.twists-up { opacity: 0; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="ssj3"], [data-form="blue"], [data-form="ui"]) .twists-up { opacity: 1; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="blue"], [data-form="ui"]) .twists-down, body[data-form="ssj3"] :is(.hair-mid-group, .hair-front-group) .twists-down { opacity: 0; }
+.lock { transform-origin: 60px 36px; }
+body:is([data-form="ssj"], [data-form="ssj2"], [data-form="ssj3"], [data-form="blue"], [data-form="ui"]) .lock { animation: lock-bounce var(--beat, 0.67s) calc(var(--i) * var(--beat, 0.67s) * -0.09) infinite; }
+body[data-form="ssj2"] { --beat: 0.5s; }
+body[data-form="ssj3"] { --beat: 1s; }
+body[data-form="blue"] { --beat: 0.8s; }
+body[data-form="ui"] { --beat: 1.8s; }
+@keyframes lock-bounce {
+  0%, 100% { transform: scale(1.03, 0.94) skewX(-1.5deg); }
+  18% { transform: scale(0.97, 1.07) skewX(1.5deg); animation-timing-function: ease-out; }
+  55% { transform: scale(1.02, 0.97) skewX(0.8deg); }
+}
+@media (prefers-reduced-motion: reduce) { .lock { animation: none !important; } }
 /* jacket/outfit details (jacket-based aesthetic preserved; accents react to the active form) */
 .jacket-panel { transition: fill 0.35s ease; }
 .jacket-rim { transition: opacity 0.3s ease, stroke 0.3s ease; }
@@ -934,7 +945,7 @@ body:is([data-form="ssj"], [data-form="ssj2"], [data-form="blue"], [data-form="u
     translateY(calc(var(--hair-lift) * -3.2px))
     scale(calc(1 + var(--hair-spread) * 0.06), calc(1 + var(--hair-lift) * 0.04));
 }
-/* Form-driven hair evolution: the same locs gain volume and lift, never swapped out */
+/* Form-driven hair evolution: the same twists gain volume and lift, never swapped out */
 body[data-form="ssj3"] .character-wrap .hair-back-group {
   transform:
     translate(calc(var(--hair-sway) * 0.35px), calc(var(--hair-float) * -0.35px))

@@ -150,20 +150,20 @@
       bootsLight: '#24262c',
     },
     hair: {
-      style: 'locs',          // middle-parted locs, jaw length
+      style: 'twists',        // two-strand twists, middle part, jaw length
       length: 'medium',
       base: '#0b0b0d',        // natural dark black
       highlight: '#2a2e39',
       shadow: '#040407',
     },
     // Per-form visual profile (aura/hair/lighting/behavior). Palette drives trail, bursts, hyperspace.
-    // Hairstyle remains identifiable in every transformation: the same middle-parted locs rise, lengthen and change colour, never replaced.
+    // Hairstyle remains identifiable in every transformation: the same middle-parted twists rise, lengthen and change colour, never replaced.
     formProfiles: {
       base: {
         name: 'Base Form',
         dot: '#dfefff',
         colors: ['#ffffff', '#dfefff', '#9fdcff'],
-        hair: { base: '#0b0b0d', highlight: '#2a2e39', shadow: '#040407', line: '#3d4554' },
+        hair: { base: '#0b0b0d', highlight: '#2a2e39', shadow: '#040407' },
         eye: '#4a2f1b',
         aura: { color: '#eaf6ff', color2: '#ffffff', glow: 'rgba(160,220,255,.28)', scale: 0.56, opacity: 0.08 },
         hairPose: { lift: 0.01, spread: 0.0, flow: 0.02, rigidity: 0.38, float: 0.0, energy: 0.05 },
@@ -172,7 +172,7 @@
         name: 'Super Saiyan',
         dot: '#ffd84f',
         colors: ['#ffd84f', '#fff0a8', '#fff7d1'],
-        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00', line: '#a57200' }, // golden locs
+        hair: { base: '#d6a018', highlight: '#ffd966', shadow: '#8a5e00' }, // golden twists
         eye: '#2f7f5f',
         aura: { color: '#ffd84f', color2: '#fff4bf', glow: 'rgba(255,216,79,.62)', scale: 1.02, opacity: 0.42 },
         hairPose: { lift: 0.22, spread: 0.08, flow: 0.05, rigidity: 0.6, float: 0.02, energy: 0.48 },
@@ -181,7 +181,7 @@
         name: 'Super Saiyan 2',
         dot: '#ffe066',
         colors: ['#ffd84f', '#fff4bf', '#fffbe0'],
-        hair: { base: '#e0ad16', highlight: '#ffe07a', shadow: '#936400', line: '#a97a04' },
+        hair: { base: '#e0ad16', highlight: '#ffe07a', shadow: '#936400' },
         eye: '#2f9b6b',
         aura: { color: '#ffe066', color2: '#fff9d6', glow: 'rgba(255,230,120,.7)', scale: 1.12, opacity: 0.5 },
         hairPose: { lift: 0.32, spread: 0.1, flow: 0.05, rigidity: 0.68, float: 0.03, energy: 0.74 },
@@ -190,7 +190,7 @@
         name: 'Super Saiyan 3',
         dot: '#ffe97a',
         colors: ['#ffe97a', '#fffbe0', '#fff6b8'],
-        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00', line: '#a37600' }, // intensified
+        hair: { base: '#e6b819', highlight: '#fff08f', shadow: '#9a6a00' }, // intensified
         eye: '#2aa86f',
         aura: { color: '#ffe97a', color2: '#fffbe6', glow: 'rgba(255,240,150,.76)', scale: 1.26, opacity: 0.58 },
         hairPose: { lift: 0.52, spread: 0.18, flow: 0.08, rigidity: 0.5, float: 0.06, energy: 1.0 },
@@ -199,7 +199,7 @@
         name: 'Super Saiyan God',
         dot: '#ff4d6d',
         colors: ['#ff4d6d', '#ff8fa3', '#ffd1dc'],
-        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220', line: '#5c1527' }, // evolved hue
+        hair: { base: '#7a2338', highlight: '#b54563', shadow: '#4a1220' }, // evolved hue
         eye: '#b86a7a',
         aura: { color: '#ff4d6d', color2: '#ffd1dc', glow: 'rgba(255,77,109,.56)', scale: 1.06, opacity: 0.44 },
         hairPose: { lift: 0.1, spread: 0.04, flow: 0.05, rigidity: 0.3, float: 0.16, energy: 0.5 },
@@ -208,7 +208,7 @@
         name: 'Super Saiyan Blue',
         dot: '#3ecbff',
         colors: ['#3ecbff', '#8fe7ff', '#d7f6ff'],
-        hair: { base: '#146f9d', highlight: '#57cfff', shadow: '#0a3c58', line: '#0b4f70' },
+        hair: { base: '#146f9d', highlight: '#57cfff', shadow: '#0a3c58' },
         eye: '#2f7de1',
         aura: { color: '#3ecbff', color2: '#d7f6ff', glow: 'rgba(62,203,255,.62)', scale: 1.12, opacity: 0.48 },
         hairPose: { lift: 0.24, spread: 0.07, flow: 0.06, rigidity: 0.44, float: 0.14, energy: 0.58 },
@@ -217,7 +217,7 @@
         name: 'Ultra Instinct',
         dot: '#e8f6ff',
         colors: ['#ffffff', '#e6eef8', '#dbe6f5'],
-        hair: { base: '#dfeaf7', highlight: '#ffffff', shadow: '#9fb4c9', line: '#b3c5d8' },
+        hair: { base: '#dfeaf7', highlight: '#ffffff', shadow: '#9fb4c9' },
         eye: '#aebfce',
         aura: { color: '#e6f2ff', color2: '#ffffff', glow: 'rgba(210,235,255,.7)', scale: 1.14, opacity: 0.46 },
         hairPose: { lift: 0.18, spread: 0.05, flow: 0.04, rigidity: 0.24, float: 0.22, energy: 0.52 },
@@ -859,7 +859,6 @@
     root.style.setProperty('--hair-color', c.hair.base);
     root.style.setProperty('--hair-highlight', c.hair.highlight || c.hair.base);
     root.style.setProperty('--hair-shadow', c.hair.shadow || c.hair.base);
-    root.style.setProperty('--hair-line', c.hair.line || c.hair.highlight || c.hair.base);
     if (character) {
       character.dataset.hairStyle = c.hair.style || 'spiky';
       character.dataset.hairLength = c.hair.length || 'medium';
@@ -875,7 +874,6 @@
     root.style.setProperty('--hair-color', hair.base);
     root.style.setProperty('--hair-highlight', hair.highlight || hair.base);
     root.style.setProperty('--hair-shadow', hair.shadow || hair.base);
-    root.style.setProperty('--hair-line', hair.line || hair.highlight || hair.base);
     root.style.setProperty('--eye-color', p.eye || CHARACTER_CONFIG.eyeColor);
     if (aura.color) root.style.setProperty('--form-color', aura.color);
     if (aura.color2) root.style.setProperty('--form-color-2', aura.color2);

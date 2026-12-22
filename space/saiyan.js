@@ -1,10 +1,10 @@
-// The 3D pilot, modelled on Messi: middle-parted locs, black blazer over an open white collar. Colours and form
+// The 3D pilot, modelled on Messi: two-strand twists with a middle part, black blazer over an open white collar. Colours and form
 // profiles are shared with the SVG avatar (CHARACTER_CONFIG),
 // built as a small jointed rig so poses can blend between hover, flight, boost, braking and power-up.
 import * as T from '../vendor/three.min.js';
 import { createAura } from './aura.js';
 import { formFx } from './forms.js';
-import { createLocs } from './locs.js';
+import { createHair } from './hair.js';
 
 const damp = (c, t, dt, s) => c + (t - c) * (1 - Math.exp(-dt / s));
 
@@ -25,7 +25,7 @@ const POSES = {
 
 const BROW = 0.033;
 
-export function createSaiyan(config) {
+export function createSaiyan(config, detail = 1) {
   const root = new T.Group();      // world position + orientation
   const body = new T.Group();      // idle bob / pose offset
   root.add(body);
@@ -34,9 +34,13 @@ export function createSaiyan(config) {
   ramp.minFilter = ramp.magFilter = T.NearestFilter;
   ramp.needsUpdate = true;
   const rim = { value: new T.Color('#eaf6ff') }, rimAmt = { value: 0.35 };
-  const locs = createLocs();
+  const hair = createHair({ skin: config.skinHighlight, detail });
+  // hair is shaded smoothly; skin and clothes keep the flat cartoon steps
+  const soft = new T.DataTexture(new Uint8Array(Array.from({ length: 32 }, (_, i) => 70 + 185 * Math.min(1, i / 27))), 32, 1, T.RedFormat);
+  soft.minFilter = soft.magFilter = T.LinearFilter;
+  soft.needsUpdate = true;
 
-  function toon(color, extra = {}, hair = false) {
+  function toon(color, extra = {}, shade = null) {
     const m = new T.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
     m.onBeforeCompile = (s) => {
       s.uniforms.uRim = rim;
@@ -45,9 +49,9 @@ export function createSaiyan(config) {
       s.vertexShader = 'centroid varying float vFacing;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFacing = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));');
       s.fragmentShader = 'centroid varying float vFacing; uniform vec3 uRim; uniform float uRimAmt;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
         'float rimK = pow(clamp(1. - vFacing, 0., 1.), 2.6); outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>');
-      if (hair) locs.shade(s);
+      if (shade) hair[shade](s);
     };
-    m.customProgramCacheKey = () => (hair ? 'saiyan-locs' : 'saiyan-toon');
+    m.customProgramCacheKey = () => `saiyan-${shade || 'toon'}`;
     return m;
   }
 
@@ -55,7 +59,7 @@ export function createSaiyan(config) {
   const mat = {
     skin: toon(c.skinHighlight), lip: toon(c.lip, { side: T.DoubleSide }), jacket: toon(c.outfit.giHighlight, { side: T.DoubleSide }), lapel: toon(c.outfit.lapel, { side: T.DoubleSide }), shirt: toon(c.outfit.shirt, { side: T.DoubleSide }),
     pants: toon(c.outfit.pants), boot: toon(c.outfit.bootsLight), sole: toon('#3a3d44'), accent: new T.MeshBasicMaterial({ color: c.outfit.accent }), accentLight: new T.MeshBasicMaterial({ color: c.outfit.accentLight }),
-    hair: toon(c.hair.base, {}, true), scalp: toon(c.hair.base), part: toon(c.skinTone), eye: new T.MeshBasicMaterial({ color: '#f1efee' }), iris: new T.MeshBasicMaterial({ color: c.eyeColor }), pupil: new T.MeshBasicMaterial({ color: '#0c0807' }), glint: new T.MeshBasicMaterial({ color: '#ffffff' }),
+    hair: toon(c.hair.base, { gradientMap: soft }, 'shadeTwists'), scalp: toon(c.hair.base, { gradientMap: soft }, 'shadeScalp'), eye: new T.MeshBasicMaterial({ color: '#f1efee' }), iris: new T.MeshBasicMaterial({ color: c.eyeColor }), pupil: new T.MeshBasicMaterial({ color: '#0c0807' }), glint: new T.MeshBasicMaterial({ color: '#ffffff' }),
     brow: toon(c.hair.shadow), lash: new T.MeshBasicMaterial({ color: '#1d110c' }), shade: toon(c.skinTone), throat: toon(c.skinHighlight, { side: T.DoubleSide }), teeth: new T.MeshBasicMaterial({ color: '#f3eee6', side: T.DoubleSide }),
   };
   const add = (parent, geo, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
@@ -161,12 +165,13 @@ export function createSaiyan(config) {
   }
 
   // hair
-  add(head, locs.scalp, mat.scalp);
-  add(head, locs.part, mat.part);
-  const hair = add(head, locs.locs, mat.hair);
-  hair.castShadow = false;
-  hair.frustumCulled = false;
-  let hairFx = formFx('base').hair, preview = 0;
+  add(head, hair.scalp, mat.scalp);
+  const twists = add(head, hair.geometry, mat.hair);
+  twists.castShadow = false;
+  twists.frustumCulled = false;
+  const nape = add(head, ball, mat.scalp, 0, 0.02, -0.01, 0.1, 0.12, 0.1); // stands in for the hair in shadows
+  nape.visible = false;
+  let formNow = formFx('base'), preview = 0;
   const hairBase = { color: new T.Color(), glow: new T.Color(), ahead: new T.Color('#fff') };
 
   const aura = createAura();
@@ -200,7 +205,7 @@ export function createSaiyan(config) {
 
   return {
     root, aura,
-    burst() { burst = 1; },
+    burst() { burst = 1; hair.burst(); },
     // Show a form's colours arriving before the change, `k` 0..1.
     ahead(profile) { hairBase.ahead.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35); aura.tint(profile.aura.color, profile.aura.color2); },
     // Colours follow the same form profiles as the SVG avatar.
@@ -208,7 +213,9 @@ export function createSaiyan(config) {
       hairBase.color.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35);
       hairBase.glow.set(profile.hair.base).multiplyScalar(profile.aura.opacity > 0.2 ? 0.2 : 0.05);
       const fx = formFx(id);
-      hairFx = fx.hair;
+      formNow = fx;
+      hair.uniforms.uSheen.value.set(profile.hair.highlight).lerp(new T.Color('#fff'), profile.aura.opacity > 0.2 ? 0.45 : 0.6);
+      hair.uniforms.uGlow.value.set(profile.aura.color);
       aura.applyForm(profile, fx);
       mat.brow.color.set(profile.hair.shadow);
       mat.iris.color.set(profile.eye);
@@ -236,17 +243,11 @@ export function createSaiyan(config) {
       body.position.y = 0.02 + w * 0.045 * idle;
       brows.forEach(({ b, s: side }) => { b.rotation.z = Math.PI / 2 - side * (0.04 + s.focus * 0.34); b.position.y = BROW - s.focus * 0.007; });
 
-      const H = hairFx, k = locs.uniforms;
-      k.uTime.value = s.still ? 0 : time;
-      k.uLift.value = s.hairLift;
-      k.uFlow.value = s.hairFlow;
-      k.uTurn.value = damp(k.uTurn.value, Math.max(-1, Math.min(1, s.turn || 0)), dt, 0.18);
-
-      // the locs ease between draped and risen, and take on the coming colour during the build-up
-      for (const [n, v] of [['uRise', H.rise], ['uLen', H.len], ['uUp', H.up], ['uThick', H.thick], ['uMane', H.mane * 0.92], ['uDrift', H.drift], ['uBang', H.bang || 0]]) k[n].value = damp(k[n].value, v, dt, 0.16);
-      brows.forEach(({ b }) => { b.visible = H.brow > 0.5; });
+      brows.forEach(({ b }) => { b.visible = formNow.hair.brow > 0.5; });
       preview = damp(preview, s.preview || 0, dt, 0.05);
-      for (const m of [mat.hair, mat.scalp]) { m.color.copy(hairBase.color).lerp(hairBase.ahead, preview); m.emissive.copy(hairBase.glow).lerp(hairBase.ahead, preview * 0.7); }
+      hair.uniforms.uClimb.value = preview;
+      hair.uniforms.uAhead.value.copy(hairBase.ahead);
+      for (const m of [mat.hair, mat.scalp]) { m.color.copy(hairBase.color); m.emissive.copy(hairBase.glow); }
 
       const shake = s.still ? 0 : (s.tremble || 0) * 0.016;
       body.position.x = Math.sin(time * 71) * shake; body.position.y += Math.sin(time * 83 + 1) * shake;
@@ -254,6 +255,11 @@ export function createSaiyan(config) {
       burst = Math.max(0, burst - dt * 1.1);
       const power = aura.update(dt, time, { speed: s.speed, charge: s.charge, burst, gather: s.gather || 0, arcs: s.arcs || 0, shape: s.shape, still: s.still, density: s.density == null ? 1 : s.density, gentle: s.gentle || s.still, px: s.px || 700 });
       rimAmt.value = 0.3 + Math.min(1.2, power) * 0.6;
+
+      // hair last, once the head is where it will be drawn; it keeps time with the aura
+      root.updateMatrixWorld(true);
+      hair.uniforms.uEnergy.value = damp(hair.uniforms.uEnergy.value, (s.gentle || s.still ? 0.4 : 1) * Math.min(1, formNow.aura.power * 0.3 + s.charge * 0.45), dt, 0.2);
+      hair.update(dt, { head, carrier: root.position, form: formNow.hair, coming: s.shape ? s.shape.hair : null, vel: s.vel, speed: s.speed, charge: s.charge, phase: aura.phase, still: s.still });
     },
   };
 }

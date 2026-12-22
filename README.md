@@ -40,7 +40,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 ### Travel & character
 - Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
 - After landing, the character stays anchored to the planet and inherits its orbital motion.
-- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same blazer, skin tone, middle-parted locs, and form profiles. The locs (`space/locs.js`) hang at rest and rise, lengthen and change colour with each form.
+- The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same blazer, skin tone, middle-parted two-strand twists, and form profiles. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when he turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
 - Seven transformable forms with distinct hair, aura, and eye colors:
 
   | Form | Name |
@@ -145,7 +145,7 @@ saiyan-portfolio/
 │   ├── flight.js           # Flight model and chase camera
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
-│   ├── locs.js             # The locs: draped at rest, risen in the powered forms
+│   ├── hair.js             # The two-strand twists: layout, motion and shading
 │   ├── forms.js            # How each form powers up: timing, pose, hair, aura, camera
 │   ├── powerup.js          # Transformation director: timeline, camera, world and screen effects
 │   ├── aura.js             # Flame aura, motes, electrical arcs

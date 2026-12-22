@@ -137,9 +137,10 @@ saiyan-portfolio/
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
 │   ├── interiors.js        # Planet interior environments and stations
-│   ├── innovation-prime.js # Innovation Prime: the round world, from space and up close
+│   ├── innovation-prime.js # Innovation Prime: the round world, natural from orbit, cities once inside
 │   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs
 │   ├── innovation-layout.js # Site map and railway routes
+│   ├── innovation-map.js   # Coastlines, districts and parks around the cities
 │   ├── innovation-kit.js   # Track, train, window and street building blocks
 │   ├── effects.js          # Trail, sparks, speed dust, cloud veil
 │   ├── hud.js              # Planet tags, prompts, flight readout

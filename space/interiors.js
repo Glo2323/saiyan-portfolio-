@@ -9,7 +9,7 @@ export const BOUNDS = 205, CEILING = 120;
 const THEMES = {
   about: { top: '#0d4f7c', horizon: '#9fe8e4', fog: '#7fcfd2', ground: ['#2f8f63', '#d9cd9b', '#1a6d78'], light: '#fff1d0', accent: '#5ff2e2', amp: 13, sea: true, arrive: 'Origin Prime · Home World' },
   skills: { top: '#0e0524', horizon: '#8f4de0', fog: '#46208a', ground: ['#3d1d74', '#6b3cc0', '#1b0b3a'], light: '#e3ccff', accent: '#c79bff', amp: 9, arrive: 'Tech Nexus · Crystal Circuitry' },
-  projects: { top: '#030819', horizon: '#1f6fd8', fog: '#0f3678', ground: ['#1c3566', '#2b5296', '#122650'], light: '#f0f1ff', fill: '#7fa3dc', starScale: 460, accent: '#59e0ff', amp: 0, arrive: 'Innovation Prime · Rail-Linked Civilization' },
+  projects: { top: '#1f62b8', horizon: '#a9d0f2', fog: '#a3c4e4', space: { top: '#01030b', horizon: '#3f8fe6' }, ground: ['#5d7248', '#8b8a86', '#46525c'], light: '#fff3e0', fill: '#a9c8ee', starScale: 460, accent: '#59e0ff', amp: 0, arrive: 'Innovation Prime · Rail-Linked Civilization' },
   learning: { top: '#1d6a72', horizon: '#dff0a6', fog: '#a7cf8e', ground: ['#4b8f3e', '#a3a35a', '#2c5f31'], light: '#fff3c4', accent: '#b9ff8f', amp: 17, arrive: 'Training Grounds · Proving Valley' },
   leadership: { top: '#5b2a12', horizon: '#ffdc93', fog: '#e0a55a', ground: ['#c08a45', '#e6bd74', '#8c5a2c'], light: '#fff0cc', accent: '#ffd470', amp: 7, arrive: 'Leadership Core · Golden Citadel' },
   career: { top: '#2b0a1f', horizon: '#ff8f5a', fog: '#b34c38', ground: ['#a1442d', '#d2774a', '#6b2420'], light: '#ffd2a8', accent: '#ffb072', amp: 14, arrive: 'Career Mission · Launch Site' },
@@ -41,23 +41,27 @@ export function makeAtmosphere(scene, th, quality) {
   scene.add(sun, sun.target);
 
   // sky dome
-  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 }, uDip: { value: 0 } };
+  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 }, uDip: { value: 0 }, uBand: { value: 0.55 } };
   const sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.ShaderMaterial({
     uniforms: skyU, side: T.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.)).xyww; }',
     fragmentShader: `#define OCTAVES 4
-      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip; ${NOISE}
-      void main(){ vec3 d = normalize(vD); d.y = (d.y + uDip) / (1. + uDip); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, .55)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
-        vec2 p = d.xz / (d.y + .16); float n = fbm(vec3(p * 1.4 + uTime * .006, 2.)); float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y);
+      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip, uBand; ${NOISE}
+      void main(){ vec3 d = normalize(vD); d.y = (d.y + uDip) / (1. + uDip); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, uBand)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
+        vec2 p = d.xz / (d.y + .16); float n = ${th.space ? '0.' : 'fbm(vec3(p * 1.4 + uTime * .006, 2.))'}; float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y);
         c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(d, uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
         c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * ${(th.starScale || 190).toFixed(1)}))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; gl_FragColor = vec4(c, 1.); }`,
   }));
-  sky.renderOrder = -5;
+  sky.renderOrder = 5; // at the far plane and after the solid world, so hidden sky costs nothing
   scene.add(sky);
   const sunOffset = sunDir.clone().multiplyScalar(150);
+  const low = [vec(th.top), vec(th.horizon)], far = th.space && [vec(th.space.top), vec(th.space.horizon)];
   return {
+    haze: skyU.uFog.value,
     // dip: how far below eye level the horizon sits (0 on flat worlds); height: where eye level is
-    update(time, pos, dip = 0, height = 0) {
+    // high: 0..1, how far the sky has thinned from daylight to the black of space, for worlds with a space look
+    update(time, pos, dip = 0, height = 0, high = 0) {
+      if (far) { skyU.uTop.value.copy(low[0]).lerp(far[0], high); skyU.uHor.value.copy(low[1]).lerp(far[1], high); skyU.uBand.value = 0.55 - high * 0.45; }
       skyU.uTime.value = time;
       skyU.uDip.value = dip;
       sky.position.set(pos.x, height, pos.z);

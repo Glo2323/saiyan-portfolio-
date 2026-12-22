@@ -128,7 +128,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       it.arrive(S.dive.byAuto ? null : v1.copy(flight.pos).sub(S.planet.pos).normalize().applyQuaternion(back), v2.copy(flight.dir).applyQuaternion(back));
       flight.pos.set(0, it.entryHeight, 0);
     } else flight.pos.set(0, 78, 158);
-    chase.reframe(flight, Math.PI, it.travel ? -0.62 : -0.4);
+    chase.reframe(flight, Math.PI, it.travel ? -0.8 : -0.4);
     flight.speed = 56;
     flight.lift = 0;
     chase.zoom = clamp(chase.zoom, 0.7, 1.8);
@@ -313,10 +313,11 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const busy = input.thrust || input.brake || input.climb || input.turn;
       if (busy) S.arriving = 0; else {
         use = Object.assign(drive, noInput, { thrust: smooth(0, 1.2, S.arriving) * 0.95 });
-        flight.aimPitch = damp(flight.aimPitch, flight.pos.y > (it.travel ? 62 : 24) ? -0.42 : -0.03, dt, 0.5);
+        flight.aimPitch = damp(flight.aimPitch, flight.pos.y > (it.glide || 24) ? -0.42 : it.glide ? -0.92 : -0.03, dt, 0.5);
       }
     }
-    flight.step(dt, use, { tuning: INTERIOR_TUNING, limit: INTERIOR_TUNING.boost });
+    const pace = it.tuning ? it.tuning(INTERIOR_TUNING, flight.pos.y) : INTERIOR_TUNING;
+    flight.step(dt, use, { tuning: pace, limit: pace.boost });
     const p = flight.pos;
     if (it.collide) it.collide(p);
     for (let pass = 0; pass < 2; pass++) for (const c of it.colliders) {
@@ -366,7 +367,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     } else {
       const end = quick ? 0.45 : 1.15;
       flight.aimPitch = damp(flight.aimPitch, 1.05, dt, 0.35);
-      flight.step(dt, Object.assign(drive, noInput, { thrust: 1, boost: true }), { tuning: INTERIOR_TUNING, limit: INTERIOR_TUNING.boost });
+      const pace = S.interior.tuning ? S.interior.tuning(INTERIOR_TUNING, flight.pos.y) : INTERIOR_TUNING;
+      flight.step(dt, Object.assign(drive, noInput, { thrust: 1, boost: true }), { tuning: pace, limit: pace.boost });
       if (S.interior.travel) roll(S.interior);
       S.veil = smooth(0, end * 0.85, S.t);
       if (S.t >= end) returnToSpace();

@@ -28,12 +28,34 @@ export function createBatch() {
   };
 }
 
-// The same geometry for the planet seen from space: heights are pressed down so towers suit a globe.
-export function flatten(geo, k) {
-  const g = geo.clone(), p = g.attributes.position, v = V();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const l = v.length(); v.multiplyScalar((R + (l - R) * (l > R ? k : 1)) / l); p.setXYZ(i, v.x, v.y, v.z); }
-  p.needsUpdate = true;
-  return g;
+// Cut a planet-wide geometry (unindexed triangles) into 24 regions, so those out of view or below the horizon can be
+// skipped. Each region notes its direction from the planet's centre and how wide an angle it covers.
+export function splitRegions(geo) {
+  const p = geo.attributes.position.array, cells = new Map(), c = new T.Vector3(), d = new T.Vector3();
+  for (let i = 0; i < p.length; i += 9) {
+    const x = p[i] + p[i + 3] + p[i + 6], y = p[i + 1] + p[i + 4] + p[i + 7], z = p[i + 2] + p[i + 5] + p[i + 8], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    const face = ax > ay && ax > az ? 0 : ay > az ? 1 : 2, key = face * 8 + (x > 0 ? 1 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 4 : 0);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(i / 9);
+  }
+  const out = [];
+  for (const tris of cells.values()) {
+    const g = new T.BufferGeometry();
+    for (const name in geo.attributes) {
+      const { array, itemSize } = geo.attributes[name], n = itemSize * 3, a = new Float32Array(tris.length * n);
+      tris.forEach((t, k) => { for (let e = 0; e < n; e++) a[k * n + e] = array[t * n + e]; });
+      g.setAttribute(name, new T.BufferAttribute(a, itemSize));
+    }
+    const q = g.attributes.position.array, dir = new T.Vector3();
+    for (let i = 0; i < q.length; i += 9) dir.add(c.fromArray(q, i).normalize());
+    dir.normalize();
+    let low = 1;
+    for (let i = 0; i < q.length; i += 3) low = Math.min(low, d.fromArray(q, i).normalize().dot(dir));
+    g.userData.region = { dir, wide: Math.acos(Math.max(-1, low)) };
+    out.push(g);
+  }
+  geo.dispose();
+  return out;
 }
 
 // Extrude a cross-section along a railway line from distance a to b, following the curve of the planet.
@@ -123,13 +145,13 @@ function carGeometry(nose) {
 // Trains keep their own distance along a line, ease in and out of stops, and hold back behind the one ahead.
 export function createTrains(quality) {
   const trains = [];
-  const plan = quality > 0.8 ? { grand: 6, meridian: 4 } : { grand: 4, meridian: 2 };
+  const plan = quality > 0.8 ? { grand: 14, meridian: 8 } : { grand: 8, meridian: 4 };
   for (const l of LINES) {
     if (!l.closed) { trains.push({ line: l, lane: 0, dir: 1, s: l.length * 0.4, v: 0, dwell: 0, left: 0, cars: 4 }); continue; }
     const n = plan[l.name];
     for (let i = 0; i < n; i++) trains.push({ line: l, lane: i % 2 ? -2.7 : 2.7, dir: i % 2 ? -1 : 1, s: ((Math.floor(i / 2) + (i % 2) * 0.35) / Math.ceil(n / 2)) * l.length + 20, v: 0, dwell: 0, left: 0, cars: 5 });
   }
-  const TOP = 42, ACC = 9;
+  const TOP = 58, ACC = 9;
   const gap = (t, to) => { const L = t.line.length, d = (to - t.s) * t.dir; return t.line.closed ? ((d % L) + L) % L : d; };
   // `left` is the distance still to run to the next stop. A stop just departed from is a full lap away.
   function pickStop(t) {
@@ -157,8 +179,7 @@ export function createTrains(quality) {
   }
   const cars = trains.reduce((n, t) => n + t.cars, 0), noses = trains.length * 2;
   const mid = carGeometry(false), end = carGeometry(true), f = newFrame(), m = new T.Matrix4(), z = V(), p = V();
-  // A view draws every train under one parent; `press` flattens track height for the globe seen from space.
-  function view(press = 1, scale = 1, shadows = false) {
+  function view(shadows) {
     const group = new T.Group();
     const body = new T.MeshLambertMaterial({ vertexColors: true }), glow = new T.MeshBasicMaterial({ vertexColors: true });
     const make = (geo, mat, n) => { const i = new T.InstancedMesh(geo, mat, n); i.frustumCulled = false; group.add(i); return i; };
@@ -167,13 +188,12 @@ export function createTrains(quality) {
     group.userData.place = () => {
       let a = 0, b = 0;
       for (const t of trains) for (let i = 0; i < t.cars; i++) {
-        const back = i === t.cars - 1, s = t.s + (((t.cars - 1) / 2 - i) * CAR) * scale * t.dir;
-        t.line.frame(s, f);
+        const back = i === t.cars - 1;
+        t.line.frame(t.s + ((t.cars - 1) / 2 - i) * CAR * t.dir, f);
         z.copy(f.t).multiplyScalar(-t.dir * (back ? -1 : 1)); // the nose of the last car points backwards
         p.crossVectors(f.n, z);
         m.makeBasis(p, f.n, z);
-        for (let k = 0; k < 12; k++) if (k % 4 !== 3) m.elements[k] *= scale;
-        m.setPosition(p.copy(f.n).multiplyScalar(R + (f.h + 0.9) * press).addScaledVector(f.side, t.lane));
+        m.setPosition(p.copy(f.n).multiplyScalar(R + f.h + 0.9).addScaledVector(f.side, t.lane));
         if (i === 0 || back) { E[0].setMatrixAt(b, m); E[1].setMatrixAt(b++, m); } else { M[0].setMatrixAt(a, m); M[1].setMatrixAt(a++, m); }
       }
       for (const i of [...M, ...E]) i.instanceMatrix.needsUpdate = true;
@@ -185,14 +205,14 @@ export function createTrains(quality) {
 }
 
 // A curved ground sheet for a city, painted on canvas: roads, plazas, building plots.
-export function groundSheet(site, paint, size) {
+export function groundSheet(site, paint, lift) {
   const S = 1024, k = S / (site.radius * 2);
   const make = (lights) => canvasTexture(S, S, (g) => { g.translate(S / 2, S / 2); g.scale(k, k); paint(g, lights); });
-  const rings = 14, seg = 56, pos = [], uv = [], idx = [], d = V(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 1, 0));
+  const rings = 8, seg = 56, pos = [], uv = [], idx = [], d = V(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 1, 0));
   q.copy(site.quat);
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) {
     const r = (i / rings) * site.radius, a = (j / seg) * Math.PI * 2, x = Math.cos(a) * r, zz = Math.sin(a) * r;
-    d.set(x ? (x / r) * Math.sin(r / R) : 0, Math.cos(r / R), r ? (zz / r) * Math.sin(r / R) : 0).applyQuaternion(q).multiplyScalar(R + size);
+    d.set(x ? (x / r) * Math.sin(r / R) : 0, Math.cos(r / R), r ? (zz / r) * Math.sin(r / R) : 0).applyQuaternion(q).multiplyScalar(R + lift);
     pos.push(d.x, d.y, d.z);
     uv.push(0.5 + x / (site.radius * 2), 0.5 - zz / (site.radius * 2));
     if (i < rings && j < seg) { const a0 = i * (seg + 1) + j, b0 = a0 + seg + 1; idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); }
@@ -204,4 +224,36 @@ export function groundSheet(site, paint, size) {
   g.computeVertexNormals();
   const material = new T.MeshLambertMaterial({ map: make(false), emissive: '#ffffff', emissiveMap: make(true), transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   return { geometry: g, material };
+}
+
+// Thousands of plain city buildings written straight into one geometry. add() takes the ground point, its three axes
+// (all unit vectors) and the building's width, height and depth. Floors have no face.
+const FACES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
+export function createBlocks() {
+  const pos = [], nrm = [], uv = [], col = [];
+  return {
+    get count() { return pos.length / 90; },
+    add(at, x, y, z, w, h, d, color, shift) {
+      _c.set(color);
+      for (const [fx, fy, fz] of FACES) {
+        // corners run counter-clockwise seen from outside; walls get window coordinates, the roof a plain texel
+        const q = fy ? [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]] : fx ? [[fx, 0, fx], [fx, 0, -fx], [fx, 1, -fx], [fx, 1, fx]] : [[-fz, 0, fz], [fz, 0, fz], [fz, 1, fz], [-fz, 1, fz]];
+        const side = Math.max(1, Math.round(((fx ? d : w) / 14) * 8)) / 8, tall = Math.max(1, Math.round((h / 44) * 16)) / 16, s = Math.round(shift * 8) / 8, v = Math.round(shift * 13) / 16;
+        const t = fy ? Array(4).fill([0.02, 0.01]) : [[s, v], [s + side, v], [s + side, v + tall], [s, v + tall]];
+        for (const i of [0, 1, 2, 0, 2, 3]) {
+          const a = (q[i][0] * w) / 2, b = q[i][1] * h, c = (q[i][2] * d) / 2;
+          pos.push(at.x + x.x * a + y.x * b + z.x * c, at.y + x.y * a + y.y * b + z.y * c, at.z + x.z * a + y.z * b + z.z * c);
+          nrm.push(x.x * fx + y.x * fy + z.x * fz, x.y * fx + y.y * fy + z.y * fz, x.z * fx + y.z * fy + z.z * fz);
+          uv.push(t[i][0], t[i][1]);
+          const k = fy ? 1.25 : 1;
+          col.push(_c.r * k, _c.g * k, _c.b * k);
+        }
+      }
+    },
+    geometry() {
+      const g = new T.BufferGeometry();
+      for (const [name, a, n] of [['position', pos, 3], ['normal', nrm, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(a), n));
+      return g;
+    },
+  };
 }

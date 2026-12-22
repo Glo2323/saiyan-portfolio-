@@ -190,6 +190,9 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
   const groundY = (x, z) => (interior.radius ? Math.sqrt(Math.max(0, interior.radius ** 2 - x * x - z * z)) - interior.radius : interior.floorAt(x, z));
   function nearness() { return interior ? 1 - smooth(6, 45, flight.pos.y - groundY(flight.pos.x, flight.pos.z)) : 0; }
 
+  // 0 near the ground, 1 at cloud height: up there the wave over the land below is wider and faster, so it can be seen.
+  function aloft() { return interior ? smooth(45, 600, flight.pos.y - groundY(flight.pos.x, flight.pos.z)) : 0; }
+
   function seedGround(tier) {
     const ox = flight.pos.x, oz = flight.pos.z;
     E.origin.set(ox, groundY(ox, oz), oz);
@@ -223,7 +226,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     E.flash = settings.flash ? 0.34 + tier * 0.4 : 0;
     E.shake = Math.max(E.shake, fx.shake); E.beam = 0.35 + tier * 0.75; E.zoom = 0.4 + tier * 0.6; E.glow = 1;
     dU.uV.value = speed;
-    wave(speed, 0.55 + tier * 0.6, 2.2 + tier * 1.9, true);
+    wave(speed * (interior ? 1 + aloft() * 2.2 : 1), 0.55 + tier * 0.6, 2.2 + tier * 1.9, true);
     p.extra = fx.waves - 1;
     if (tier > 0.4 && interior) E.push = 0.01;
     if (inSpace) {
@@ -297,7 +300,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
         if (p.changed) {
           const wants = input.thrust > 0.1 || input.brake > 0.1 || Math.abs(input.climb) > 0.1 || Math.abs(input.turn) > 0.1;
           if (!p.free && (p.t > p.moment + p.fx.time.reveal || (wants && p.t > p.moment + 0.4))) { p.free = true; p.t = Math.max(p.t, p.moment + p.fx.time.reveal); on('control', p.id); }
-          if (p.extra > 0 && p.t > p.moment + 0.42 * (p.fx.waves - p.extra)) { p.extra--; wave(dU.uV.value * 0.85, 0.5 + p.fx.tier * 0.4, 2 + p.fx.tier * 1.6, true); E.shake = Math.max(E.shake, p.fx.shake * 0.7); if (settings.flash) E.flash = Math.max(E.flash, 0.16); }
+          if (p.extra > 0 && p.t > p.moment + 0.42 * (p.fx.waves - p.extra)) { p.extra--; wave(dU.uV.value * 0.85 * (interior ? 1 + aloft() * 2.2 : 1), 0.5 + p.fx.tier * 0.4, 2 + p.fx.tier * 1.6, true); E.shake = Math.max(E.shake, p.fx.shake * 0.7); if (settings.flash) E.flash = Math.max(E.flash, 0.16); }
           if (p.t >= p.total) finish();
         }
       }
@@ -412,7 +415,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
       surge.uSgReach.value = 7 + E.charge * (8 + E.tier * 16) + E.glow * (14 + E.tier * 50);
       surge.uSgCharge.value = E.charge * (0.45 + E.tier * 0.75);
       surge.uSgCrack.value = E.crack * (settings.flash ? 1 : 0.6); surge.uSgCrackR.value = 3 + E.tier * 15 * smooth(0, 1, Math.max(E.charge, E.blast >= 0 ? 1 : 0)) + (E.blast >= 0 ? E.tier * 9 * smooth(0, 0.5, E.blast) : 0);
-      surge.uSgDim.value = E.dim;
+      surge.uSgDim.value = E.dim; surge.uSgThin.value = 1 / (1 + aloft() * 7);
       for (let i = 0; i < WAVES; i++) { surge.uSgR.value[i] = waves[i].t < 0 ? 0 : radius(waves[i]); surge.uSgA.value[i] = fade(waves[i]) * (settings.flash ? 1 : 0.55); }
 
       group.visible = !hidden;
@@ -449,7 +452,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
         for (let i = 0; i < bolts.count; i++) {
           if (Math.random() > storm * 0.42) { bolts.hide(i); continue; }
           const a = Math.random() * 6.28, r = rnd(5, 26), x = body.x + Math.cos(a) * r, z = body.z + Math.sin(a) * r;
-          if (interior) bolts.set(i, x + rnd(-14, 14), body.y + 70, z + rnd(-14, 14), x, groundY(x, z), z, 4.2);
+          if (interior && body.y - groundY(x, z) < 130) bolts.set(i, x + rnd(-14, 14), body.y + 70, z + rnd(-14, 14), x, groundY(x, z), z, 4.2);
           else bolts.set(i, body.x, body.y, body.z, x, body.y + rnd(-14, 14), z, 2.2);
         }
         bolts.commit();

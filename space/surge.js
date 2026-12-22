@@ -2,14 +2,14 @@
 // shader extension that reads one shared set of uniforms: aura light, energy wavefronts, glowing ground cracks and dimming.
 // Optional hint per material, `material.userData.surge`:
 //   'lamp' flickers · 'rail' pulses along its length · 'loose' rattles · 'machine' shakes slightly · 'leaf' bends away
-// `userData.surgeSkip` leaves a material alone.
+// `userData.surgeSkip` leaves a material alone. `userData.surgeWater` names a shader float (0..1) that keeps cracks off water.
 import * as T from '../vendor/three.min.js';
 
 export const WAVES = 4;
 export const surge = {
   uSgOn: { value: 0 }, uSgTime: { value: 0 }, uSgO: { value: new T.Vector3() }, uSgC: { value: new T.Color('#ffd84f') },
   uSgR: { value: [0, 0, 0, 0] }, uSgA: { value: [0, 0, 0, 0] }, uSgLight: { value: 0 }, uSgReach: { value: 10 },
-  uSgCharge: { value: 0 }, uSgCrack: { value: 0 }, uSgCrackR: { value: 1 }, uSgDim: { value: 0 },
+  uSgCharge: { value: 0 }, uSgCrack: { value: 0 }, uSgCrackR: { value: 1 }, uSgDim: { value: 0 }, uSgThin: { value: 1 },
 };
 const KIND = { lamp: 1, rail: 2, loose: 3, machine: 4, leaf: 5 };
 
@@ -37,7 +37,7 @@ const VERT = `
   #endif
   }
 `;
-const FRAG_HEAD = `uniform float uSgOn, uSgTime, uSgLight, uSgReach, uSgCharge, uSgCrack, uSgCrackR, uSgDim; uniform vec3 uSgO, uSgC; uniform float uSgR[4]; uniform float uSgA[4]; varying vec3 vSg;
+const FRAG_HEAD = `uniform float uSgOn, uSgTime, uSgLight, uSgReach, uSgCharge, uSgCrack, uSgCrackR, uSgDim, uSgThin; uniform vec3 uSgO, uSgC; uniform float uSgR[4]; uniform float uSgA[4]; varying vec3 vSg;
 vec2 sgHash(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float sgCracks(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) { vec2 g = vec2(float(x), float(y)); vec2 d = g + sgHash(i + g) - f; float l = dot(d, d); if (l < a) { b = a; a = l; } else if (l < b) b = l; }
@@ -52,12 +52,12 @@ const FRAG = `
     float sgFall = uSgLight / (1. + pow(sgL / uSgReach, 2.) * 6.) * smoothstep(uSgReach * 5., uSgReach, sgL);
     vec3 sgAdd = sgBase * uSgC * sgFall * sgFace;
     float sgFront = 0., sgAfter = 0.;
-    for (int i = 0; i < 4; i++) { float b = uSgR[i] - sgL; sgFront += uSgA[i] * exp(-b * b * .035); sgAfter += uSgA[i] * step(0., b) * exp(-max(b, 0.) * .05); }
+    for (int i = 0; i < 4; i++) { float b = uSgR[i] - sgL; sgFront += uSgA[i] * exp(-b * b * .035 * uSgThin * uSgThin); sgAfter += uSgA[i] * step(0., b) * exp(-max(b, 0.) * .05 * uSgThin); }
     sgAdd += uSgC * (sgFront * .8 + sgAfter * .14) * (sgFace * .5 + .5) + sgBase * uSgC * sgAfter * .8;
     #ifdef USE_EMISSIVEMAP
       sgAdd += texture2D(emissiveMap, vEmissiveMapUv).rgb * mix(uSgC, vec3(1.), .35) * (sgFront * 1.6 + sgAfter * .8);
     #endif
-    float sgFlat = Math_SMOOTH(.72, .95, sgN.y) * smoothstep(9., 3., abs(sgD.y));
+    float sgFlat = Math_SMOOTH(.72, .95, sgN.y) * smoothstep(9., 3., abs(sgD.y)) * (1. - SG_WATER);
     if (uSgCrack > .01 && sgFlat > .01) {
       vec2 sgQ = vSg.xz + vec2(sin(vSg.z * .9) + .5 * sin(vSg.x * 2.3 + vSg.z), sin(vSg.x * .8 + 2.) + .5 * sin(vSg.z * 2.6 - vSg.x)) * .55; float r = length(sgD.xz), c = sgCracks(sgQ * .3), f = sgCracks(sgQ * .85 + 7.);
       float mask = smoothstep(uSgCrackR, uSgCrackR * .35, r + c * 2.5);
@@ -79,16 +79,16 @@ export function patchMaterial(m) {
   if (!(m.isMeshLambertMaterial || m.isMeshBasicMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isLineBasicMaterial)) return;
   if (m.isMeshBasicMaterial && m.map && !m.userData.surge) return; // holo-boards and labels must stay readable
   m.userData.surged = true;
-  const kind = KIND[m.userData.surge] || 0, prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey.call(m);
+  const kind = KIND[m.userData.surge] || 0, water = m.userData.surgeWater || '0.', prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey.call(m);
   m.onBeforeCompile = function (s, r) {
     if (prev) prev.call(this, s, r);
     Object.assign(s.uniforms, surge);
     s.vertexShader = `#define SG_KIND ${kind}\n${VERT_HEAD}${s.vertexShader.replace('#include <project_vertex>', `${VERT}\n#include <project_vertex>`)}`;
-    s.fragmentShader = `#define SG_KIND ${kind}\n${FRAG_HEAD}${s.fragmentShader
+    s.fragmentShader = `#define SG_KIND ${kind}\n#define SG_WATER ${water}\n${FRAG_HEAD}${s.fragmentShader
       .replace('#include <opaque_fragment>', `${FRAG}\n#include <opaque_fragment>`)
       .replace(/#include <fog_fragment>/, '#include <fog_fragment>\n  if (uSgOn > .5) gl_FragColor.rgb *= 1. - uSgDim;')}`;
   };
-  m.customProgramCacheKey = () => `${prevKey}|surge${kind}`;
+  m.customProgramCacheKey = () => `${prevKey}|surge${kind}${water}`;
   m.needsUpdate = true;
 }
 

@@ -49,7 +49,7 @@ export function makeAtmosphere(scene, th, quality) {
       varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip, uBand; ${NOISE}
       void main(){ vec3 d = normalize(vD); d.y = (d.y + uDip) / (1. + uDip); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, uBand)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
         vec2 p = d.xz / (d.y + .16); float n = ${th.space ? '0.' : 'fbm(vec3(p * 1.4 + uTime * .006, 2.))'}; float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y);
-        c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(d, uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
+        c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(normalize(vD), uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
         c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * ${(th.starScale || 190).toFixed(1)}))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; gl_FragColor = vec4(c, 1.); }`,
   }));
   sky.renderOrder = 5; // at the far plane and after the solid world, so hidden sky costs nothing

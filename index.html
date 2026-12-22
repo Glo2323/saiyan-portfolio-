@@ -8,9 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=21.6" />
+  <link rel="stylesheet" href="styles.css?v=22.0" />
+  <link rel="stylesheet" href="space/space.css?v=22.0" />
+  <link rel="modulepreload" href="vendor/three.min.js" />
 </head>
-<body>
+<body class="space-loading">
   <div class="app" id="app">
     <header class="hud" aria-label="Portfolio status">
       <div class="brand">
@@ -40,6 +42,7 @@
           <p class="scouter-kicker">Explorer Profile</p>
           <button type="button" class="scouter-brief-btn" id="openBrief" aria-haspopup="dialog" aria-controls="welcomeOverlay" aria-label="Open explorer field guide">Field Guide</button>
         </div>
+        <div class="pilot-portrait" id="pilotPortrait" hidden></div>
         <h2 class="scouter-name" id="scouterName">Messie Rutayomba</h2>
         <p class="scouter-role" id="scouterRole">Software Developer | Java • DevOps • Problem Solving</p>
         <div class="scouter-power">
@@ -75,6 +78,9 @@
     </nav>
 
     <main class="viewport" id="viewport" aria-label="Explorable world map">
+      <canvas class="space-canvas" id="spaceCanvas" aria-label="3D solar system. Use the Scouter destinations to travel without flying."></canvas>
+      <div class="planet-tags" id="planetTags"></div>
+      <div class="target-pointer" id="targetPointer" aria-hidden="true"></div>
       <div class="space-bg" aria-hidden="true">
         <canvas id="starCanvas" class="star-canvas"></canvas>
         <div class="nebula nebula-a"></div>
@@ -439,6 +445,48 @@
       <div class="galaxy-hint" id="galaxyHint" aria-hidden="true">Drag to pan · Scroll to zoom · Double-click to re-center</div>
         <div class="galaxy-tooltip" id="galaxyTooltip" aria-hidden="true"></div>
 
+      <div class="flight-ui" id="flightUi">
+        <div class="flight-center">
+          <button type="button" class="flight-prompt" id="flightPrompt" aria-hidden="true" tabindex="-1"><kbd id="flightPromptKey" hidden></kbd><span><strong id="flightPromptText"></strong><small id="flightPromptSub"></small></span></button>
+          <div class="flight-row">
+            <button type="button" class="flight-chip" id="leavePlanet" aria-hidden="true" tabindex="-1"><kbd>X</kbd>Return to space</button>
+            <div class="flight-gauge" aria-hidden="true"><span class="flight-gauge-label">Speed</span><strong id="flightSpeed">0</strong><span class="flight-gauge-bar"><span id="flightBar"></span></span></div>
+            <button type="button" class="flight-chip" id="flightHelpToggle" aria-expanded="false" aria-controls="flightHelp"><kbd>H</kbd>Controls</button>
+          </div>
+        </div>
+        <section class="flight-help" id="flightHelp" aria-label="Flight controls" aria-hidden="true">
+          <header><h3>Flight Controls</h3><button type="button" id="flightHelpClose" aria-label="Close flight controls">×</button></header>
+          <dl class="help-keys">
+            <div><dt><kbd>W</kbd><kbd>↑</kbd></dt><dd>Fly forward</dd></div>
+            <div><dt><kbd>S</kbd><kbd>↓</kbd></dt><dd>Brake</dd></div>
+            <div><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, right</dd></div>
+            <div><dt><kbd>Space</kbd><kbd>C</kbd></dt><dd>Climb, descend</dd></div>
+            <div><dt><kbd>Shift</kbd></dt><dd>Boost</dd></div>
+            <div><dt>Drag</dt><dd>Steer the view</dd></div>
+            <div><dt>Right-drag</dt><dd>Look around</dd></div>
+            <div><dt>Scroll</dt><dd>Camera distance</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Enter planet, read display</dd></div>
+            <div><dt><kbd>X</kbd></dt><dd>Return to space</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Galaxy Overview</dd></div>
+          </dl>
+          <dl class="help-touch">
+            <div><dt>Left stick</dt><dd>Push up to fly, sideways to turn, down to brake</dd></div>
+            <div><dt>Drag</dt><dd>Steer the view</dd></div>
+            <div><dt>Boost, ▲, ▼</dt><dd>Speed up, climb, descend</dd></div>
+            <div><dt>Tap a planet</dt><dd>Fly there automatically</dd></div>
+          </dl>
+          <p>Prefer not to fly? Pick any destination in the Scouter and autopilot takes you there.</p>
+        </section>
+        <div class="flight-touch" aria-hidden="true">
+          <div class="flight-stick" id="flightStick"><span></span></div>
+          <div class="flight-buttons">
+            <button type="button" data-hold="up" tabindex="-1">▲</button>
+            <button type="button" data-hold="boost" class="boost" tabindex="-1">Boost</button>
+            <button type="button" data-hold="down" tabindex="-1">▼</button>
+          </div>
+        </div>
+      </div>
+
       <section class="transform-panel" id="transformPanel" aria-label="Saiyan transformations">
         <div class="transform-header" id="transformHandle">
           <span class="transform-title">SAIYAN TRANSFORMATIONS</span>
@@ -471,7 +519,7 @@
         <p class="boot-reveal boot-mission" id="bootMission"><span class="boot-label">Mission</span>Explore the galaxy to discover skills, projects, leadership experience, and professional growth.</p>
 
         <div class="boot-foot">
-          <p class="boot-status"><span class="boot-live" aria-hidden="true"></span>Orbit: Origin Prime · Current Location</p>
+          <p class="boot-status"><span class="boot-live" aria-hidden="true"></span>Position: In flight near Origin Prime</p>
           <button type="button" class="boot-skip" id="briefSkip">Continue <span aria-hidden="true">→</span></button>
         </div>
       </div>
@@ -492,11 +540,11 @@
             <p class="welcome-intro" id="welcomeIntro">This galaxy contains different planets that represent key parts of my professional journey.</p>
             <div class="welcome-block welcome-block-orbit">
               <p class="welcome-label">Starting Location</p>
-              <p><strong>🌎 Origin Prime</strong> — Current Location. You are already landed and exploring.</p>
+              <p><strong>🌎 Origin Prime</strong> is right ahead. Fly into it to read about me.</p>
             </div>
             <div class="welcome-block welcome-block-tip">
               <p class="welcome-label">Tip</p>
-              <p>Open the <strong>Galaxy Overview</strong> at any time to view the entire universe and quickly navigate between planets.</p>
+              <p>Open the <strong>Galaxy Overview</strong> at any time to see every planet in its orbit and pick where to go next.</p>
             </div>
           </div>
 
@@ -505,19 +553,19 @@
             <ol class="welcome-steps">
               <li>
                 <span class="step-num" aria-hidden="true">01</span>
-                <span class="step-copy"><strong>Open the Scouter</strong><small>Access navigation, status, resume, GitHub, LinkedIn, and transformations.</small></span>
+                <span class="step-copy"><strong>Fly Freely</strong><small><kbd>W</kbd> to fly, <kbd>A</kbd> <kbd>D</kbd> or drag to steer, <kbd>Shift</kbd> to boost. On touch, use the stick.</small></span>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">02</span>
-                <span class="step-copy"><strong>Select a Destination</strong><small>Choose any planet from the Destinations list.</small></span>
+                <span class="step-copy"><strong>Or Use the Scouter</strong><small>Choose any planet from the Destinations list and autopilot flies you there.</small></span>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">03</span>
-                <span class="step-copy"><strong>Engage Hyperspace Travel</strong><small>Your Saiyan explorer launches toward the target planet.</small></span>
+                <span class="step-copy"><strong>Fly Into a Planet</strong><small>Dive through the atmosphere to reach the world inside.</small></span>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">04</span>
-                <span class="step-copy"><strong>Explore Each Planet</strong><small>Every planet holds a different part of my story.</small></span>
+                <span class="step-copy"><strong>Explore Each World</strong><small>Fly up to a display to read it. Every planet holds a different part of my story.</small></span>
               </li>
             </ol>
           </div>
@@ -541,6 +589,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=21.6"></script>
+  <script src="app.js?v=22.0"></script>
 </body>
 </html>

@@ -1,0 +1,540 @@
+// 3D space engine: owns the renderer, the solar system, flight, planet entry/exit and the overview camera.
+// Portfolio content, forms, the scouter and panels stay in app.js, which drives this through the returned API.
+import * as T from '../vendor/three.min.js';
+import { createSolarSystem, SUN_RADIUS } from './solar-system.js';
+import { createSaiyan } from './saiyan.js';
+import { createTrail, createSparks, createSpeedDust, createVeil } from './effects.js';
+import { createFlight, createChaseCamera, SPACE_TUNING, INTERIOR_TUNING, damp, clamp, wrapAngle } from './flight.js';
+import { createInterior, interiorTheme, BOUNDS, CEILING } from './interiors.js';
+
+const ENTER_AT = 1.12;      // planet radii: atmosphere entry
+const APPROACH_AT = 2.8;    // planet radii: approach zone
+const WARP = 1150;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+export function createSpace({ canvas, locations, characterConfig, getStations, still, on }) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const quality = coarse || Math.min(window.innerWidth, window.innerHeight) < 600 ? 0.7 : 1;
+  const maxRatio = Math.min(window.devicePixelRatio || 1, quality > 0.8 ? 2 : 1.5);
+  let ratio = maxRatio, slow = 0, fast = 0;
+  renderer.shadowMap.enabled = quality > 0.8;
+  renderer.shadowMap.type = T.PCFShadowMap;
+
+  const camera = new T.PerspectiveCamera(58, 1, 0.3, 60000);
+  const solar = createSolarSystem(renderer, locations, { quality });
+  const saiyan = createSaiyan(characterConfig);
+  const flight = createFlight();
+  const chase = createChaseCamera(camera);
+  const trail = createTrail();
+  const sparks = createSparks(solar.glow);
+  const dust = createSpeedDust(quality);
+  const veil = createVeil();
+
+  // sunlight for the character and moon, plus a soft fill so the dark jacket reads against space
+  const sunLight = new T.PointLight('#fff0d8', 2.4, 0, 0);
+  const fill = new T.DirectionalLight('#bcd4ff', 1.1);
+  solar.scene.add(sunLight, new T.HemisphereLight('#8fb4ff', '#1a2140', 1.1), fill, fill.target);
+
+  const route = new T.Line(new T.BufferGeometry(), new T.LineBasicMaterial({ color: '#ffd36e', transparent: true, opacity: 0.4, depthWrite: false }));
+  route.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3).setUsage(T.DynamicDrawUsage));
+  route.frustumCulled = false;
+  solar.scene.add(route);
+
+  const interiors = new Map();
+  const S = {
+    phase: 'space',          // space | entering | inside | exiting
+    t: 0, planet: null, interior: null, auto: null, near: null, board: null, blocked: null,
+    ov: 0, ovTarget: 0, ovCam: { x: 0, z: 0, h: 4000 }, ovFree: false, next: null, palette: ['#fff'],
+    veil: 0, w: 1, h: 1, offX: 0, offY: 0, offTX: 0, offTY: 0, arriving: 0, time: 0, target: null, warned: false,
+  };
+  const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion(), m1 = new T.Matrix4();
+  const noInput = { thrust: 0, brake: 0, turn: 0, climb: 0, boost: false };
+  const drive = { ...noInput };
+
+  function mount(scene) { scene.add(saiyan.root, trail.mesh, sparks.mesh, dust.mesh); }
+  mount(solar.scene);
+
+  function prepare(id) {
+    if (!interiors.has(id)) {
+      const it = createInterior(id, getStations(id), locations.findIndex((l) => l.id === id), quality);
+      interiors.set(id, it);
+      if (renderer.compileAsync) renderer.compileAsync(it.scene, camera).catch(() => {});
+    }
+    return interiors.get(id);
+  }
+
+  // ---- placement -------------------------------------------------------------------------
+  // Lit side of a planet, off to one side so the sun is not straight behind it.
+  function outward(p, out) {
+    v1.copy(p.pos).setY(0).normalize();
+    v2.set(-v1.z, 0, v1.x);
+    return out.copy(v1).multiplyScalar(-0.55).addScaledVector(v2, 0.85).setY(0.14).normalize();
+  }
+  function placeNear(id, radii, facePlanet) {
+    const p = solar.byId(id);
+    outward(p, v3);
+    flight.pos.copy(p.pos).addScaledVector(v3, p.radius * radii);
+    if (facePlanet) v3.multiplyScalar(-1).setY(-0.03);
+    flight.face(v3.normalize());
+    flight.speed = 0;
+    flight.lift = 0;
+    chase.snap(flight);
+    trail.reset(flight.pos);
+    S.near = p;
+  }
+
+  // ---- entry / exit ----------------------------------------------------------------------
+  function beginEntry(p) {
+    S.phase = 'entering';
+    S.t = 0;
+    S.planet = p;
+    prepare(p.id);
+    const look = p.look.atmosphere, th = interiorTheme(p.id);
+    setVeilColors(look, th.horizon);
+    sparks.emit(flight.pos, 40, [look, '#ffd2a0', '#ffffff'], { spread: 1, speed: 14, life: 1.2 });
+    on.entering(p.id);
+  }
+  function enterInterior() {
+    const it = S.interior = prepare(S.planet.id);
+    S.phase = 'inside';
+    S.arriving = 2.4;
+    S.auto = null;
+    mount(it.scene);
+    flight.pos.set(0, 78, 158);
+    flight.face(v1.set(0, -0.42, -1));
+    flight.speed = 52;
+    flight.lift = 0;
+    chase.snap(flight);
+    chase.zoom = clamp(chase.zoom, 0.7, 1.8);
+    trail.reset(flight.pos);
+    on.entered(S.planet.id);
+  }
+  function beginExit() {
+    if (S.phase !== 'inside') return;
+    S.phase = 'exiting';
+    S.t = 0;
+    S.board = null;
+    const th = interiorTheme(S.planet.id);
+    setVeilColors(th.horizon, S.planet.look.atmosphere);
+    on.leaving(S.planet.id);
+  }
+  function returnToSpace() {
+    const p = S.planet;
+    mount(solar.scene);
+    placeNear(p.id, 1.85, false);
+    flight.speed = 90;
+    S.phase = 'space';
+    S.interior = null;
+    S.planet = null;
+    S.blocked = p.id;        // no re-entry until the player has flown clear
+    on.left(p.id);
+    if (S.next) { const id = S.next; S.next = null; startAuto(id, 0.35); }
+  }
+  function setVeilColors(a, b) {
+    const c = new T.Color();
+    c.setStyle(a, ''); veil.uniforms.uA.value.set(c.r, c.g, c.b).lerp(v1.set(1, 1, 1), 0.35);
+    c.setStyle(b, ''); veil.uniforms.uB.value.set(c.r, c.g, c.b).multiplyScalar(0.6);
+  }
+
+  // ---- autopilot -------------------------------------------------------------------------
+  function startAuto(id, charge = 0.85) {
+    S.auto = { id, phase: 'charge', t: 0, charge, power: 0 };
+    saiyan.burst();
+    prepare(id);
+    on.autopilot('charge', id);
+  }
+  function cancelAuto() {
+    if (!S.auto) return;
+    const id = S.auto.id;
+    S.auto = null;
+    on.autopilot('cancel', id);
+  }
+  // Direction to a moving target that bends around the sun and any planet in the way.
+  function steer(target, out) {
+    out.copy(target.pos).sub(flight.pos);
+    const dist = out.length();
+    out.divideScalar(dist);
+    let bestAlong = Infinity;
+    const probe = v2.copy(out);
+    const avoid = (c, r) => {
+      v1.copy(c).sub(flight.pos);
+      const along = v1.dot(probe);
+      if (along < -r * 0.2 || along > dist || along > bestAlong) return;
+      v3.copy(probe).multiplyScalar(along).sub(v1);
+      const off = v3.length();
+      if (off > r) return;
+      if (off < 1) v3.set(0, 1, 0); else v3.divideScalar(off);
+      bestAlong = along;
+      out.copy(c).addScaledVector(v3, r * 1.12).sub(flight.pos).normalize();
+    };
+    avoid(ORIGIN, SUN_RADIUS * 1.9);
+    for (const p of solar.planets) if (p !== target) avoid(p.pos, p.radius * (p.look.ring ? 2.6 : 1.9));
+    return dist;
+  }
+  const ORIGIN = new T.Vector3();
+  const heading = new T.Vector3();
+
+  // ---- obstruction tests for the camera ---------------------------------------------------
+  function spaceObstruct(from, dir, dist) {
+    let free = dist;
+    const test = (c, r) => {
+      v1.copy(from).sub(c);
+      const b = v1.dot(dir), k = v1.lengthSq() - r * r;
+      if (k < 0) return;
+      const d = b * b - k;
+      if (d <= 0 || b > 0) return;
+      free = Math.min(free, -b - Math.sqrt(d));
+    };
+    test(ORIGIN, SUN_RADIUS * 1.04);
+    for (const p of solar.planets) test(p.pos, p.radius * 1.02 + 1);
+    return free;
+  }
+  function interiorObstruct(from, dir, dist) {
+    const it = S.interior;
+    for (let i = 1; i <= 10; i++) {
+      const d = (i / 10) * dist;
+      v1.copy(from).addScaledVector(dir, d);
+      let hit = v1.y < it.floorAt(v1.x, v1.z) + 0.7;
+      if (!hit) for (const c of it.colliders) if (v1.y < c.top + 0.5 && Math.hypot(v1.x - c.x, v1.z - c.z) < c.r + 0.5) { hit = true; break; }
+      if (hit) return ((i - 1) / 10) * dist;
+    }
+    return dist;
+  }
+
+  // ---- per-phase simulation ---------------------------------------------------------------
+  function stepSpace(dt, input) {
+    let near = null, surf = Infinity;
+    for (const p of solar.planets) {
+      const d = p.pos.distanceTo(flight.pos) - p.radius;
+      if (d < surf) { surf = d; near = p; }
+    }
+    const radii = 1 + surf / near.radius;
+    v1.copy(near.pos).sub(flight.pos).normalize();
+    const closing = v1.dot(flight.dir);
+    let warp = 0, use = input;
+
+    if (S.auto) {
+      const a = S.auto;
+      a.t += dt;
+      const manual = input.thrust > 0.2 || input.brake > 0.2 || Math.abs(input.climb) > 0.2 || Math.abs(input.turn) > 0.3;
+      if (manual && a.t > 0.25) { cancelAuto(); } else {
+        use = drive;
+        Object.assign(drive, noInput);
+        const target = solar.byId(a.id);
+        const dist = steer(target, heading);
+        const yaw = Math.atan2(heading.x, heading.z), pitch = Math.asin(clamp(heading.y, -1, 1));
+        const k = 1 - Math.exp(-dt / (a.phase === 'charge' ? 0.3 : 0.2));
+        flight.aimYaw = wrapAngle(flight.aimYaw + wrapAngle(yaw - flight.aimYaw) * k);
+        flight.aimPitch += (pitch - flight.aimPitch) * k;
+        if (a.phase === 'charge') {
+          a.power = smooth(0, a.charge, a.t);
+          flight.speed = damp(flight.speed, 0, dt, 0.25);
+          if (a.t >= a.charge) { a.phase = 'cruise'; a.t = 0; saiyan.burst(); sparks.emit(flight.pos, 36, S.palette, { spread: 0.6, speed: 16, life: 0.9 }); on.autopilot('cruise', a.id); }
+        } else {
+          a.power = 0;
+          const gap = dist - target.radius;
+          warp = clamp(gap * 1.25 + 26, 40, WARP);
+          drive.boost = true;
+          drive.thrust = 1;
+          if (a.phase === 'cruise' && dist < target.radius * APPROACH_AT * 1.6) { a.phase = 'approach'; a.t = 0; on.autopilot('approach', a.id); }
+        }
+      }
+    }
+
+    const limit = warp ? WARP : closing > 0 ? Math.max(26, surf * 0.9 + 22) : surf * 2 + 120;
+    flight.step(dt, use, { tuning: SPACE_TUNING, limit, warp });
+
+    // near a planet, share its orbital motion so it does not slide away mid-approach
+    const carry = smooth(5, 2.6, radii);
+    if (carry > 0) { v2.copy(near.delta).multiplyScalar(carry * (dt / S.frameDt)); flight.pos.add(v2); trail.shift(v2); }
+
+    // sun corona pushes back
+    const sd = flight.pos.length(), lim = SUN_RADIUS * 1.45;
+    if (sd < lim) flight.pos.multiplyScalar(lim / Math.max(sd, 1));
+    // outer edge of the system
+    if (sd > 5200) flight.pos.multiplyScalar(1 - (1 - 5200 / sd) * (1 - Math.exp(-dt * 2)));
+
+    const d = near.pos.distanceTo(flight.pos) / near.radius;
+    S.near = d < APPROACH_AT ? near : null;
+    S.nearRadii = d;
+    if (S.blocked && solar.byId(S.blocked).pos.distanceTo(flight.pos) > solar.byId(S.blocked).radius * 1.6) S.blocked = null;
+    if (S.near && !S.blocked) prepare(near.id);
+    if (d < ENTER_AT) {
+      const wanted = !S.auto || S.auto.id === near.id;
+      if (S.blocked !== near.id && wanted && S.ovTarget === 0) beginEntry(near);
+      else flight.pos.sub(near.pos).setLength(near.radius * ENTER_AT).add(near.pos);
+    }
+  }
+
+  function stepInside(dt, input) {
+    const it = S.interior;
+    let use = input;
+    if (S.arriving > 0) {
+      S.arriving -= dt;
+      const busy = input.thrust || input.brake || input.climb || input.turn;
+      if (busy) S.arriving = 0; else {
+        use = Object.assign(drive, noInput, { thrust: smooth(0, 1.2, S.arriving) * 0.95 });
+        flight.aimPitch = damp(flight.aimPitch, flight.pos.y > 24 ? -0.42 : -0.03, dt, 0.5);
+      }
+    }
+    flight.step(dt, use, { tuning: INTERIOR_TUNING, limit: INTERIOR_TUNING.boost });
+    const p = flight.pos;
+    for (let pass = 0; pass < 2; pass++) for (const c of it.colliders) {
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), r = c.r + 0.8;
+      if (d >= r || p.y > c.top + 1) continue;
+      if (p.y > c.top - 1.6) p.y = c.top + 1;
+      else { const k = r / (d || 1); p.x = c.x + (d ? dx * k : r); p.z = c.z + dz * k; flight.speed *= Math.exp(-dt * 2); }
+    }
+    const floor = it.floorAt(p.x, p.z) + 1.25;
+    if (p.y < floor) { p.y = floor; if (flight.aimPitch < 0) flight.aimPitch = damp(flight.aimPitch, 0, dt, 0.18); if (flight.lift < 0) flight.lift = 0; }
+    const r = Math.hypot(p.x, p.z);
+    if (r > BOUNDS) { p.x *= BOUNDS / r; p.z *= BOUNDS / r; }
+    if (p.y > CEILING) beginExit();
+    S.board = it.near(p);
+  }
+
+  function stepTransition(dt) {
+    S.t += dt;
+    const quick = still();
+    if (S.phase === 'entering') {
+      // keep flying: the body dives toward the planet's centre while clouds close in
+      const p = S.planet, end = quick ? 0.5 : 1.3;
+      heading.copy(p.pos).sub(flight.pos).normalize();
+      const k = 1 - Math.exp(-dt / 0.35);
+      flight.aimYaw = wrapAngle(flight.aimYaw + wrapAngle(Math.atan2(heading.x, heading.z) - flight.aimYaw) * k);
+      flight.aimPitch += (Math.asin(clamp(heading.y, -1, 1)) - flight.aimPitch) * k;
+      const gap = Math.max(0, p.pos.distanceTo(flight.pos) - p.radius * 1.045);
+      flight.step(dt, Object.assign(drive, noInput, { thrust: 1 }), { tuning: SPACE_TUNING, limit: gap * 1.6 + 0.5 });
+      flight.speedN = Math.max(flight.speedN, 0.85); // hold the flight pose through the clouds
+      flight.pos.add(v2.copy(p.delta).multiplyScalar(dt / S.frameDt));
+      S.veil = smooth(0, end * 0.85, S.t);
+      if (S.t >= end) enterInterior();
+    } else {
+      const end = quick ? 0.45 : 1.15;
+      flight.aimPitch = damp(flight.aimPitch, 1.05, dt, 0.35);
+      flight.step(dt, Object.assign(drive, noInput, { thrust: 1, boost: true }), { tuning: INTERIOR_TUNING, limit: INTERIOR_TUNING.boost });
+      S.veil = smooth(0, end * 0.85, S.t);
+      if (S.t >= end) returnToSpace();
+    }
+  }
+
+  // ---- overview camera ---------------------------------------------------------------------
+  function overviewFit() {
+    const asp = S.w / S.h, tan = Math.tan((45 * Math.PI) / 360);
+    const free = clamp(1 - Math.abs(S.offTX) * 2 / S.w, 0.45, 1);
+    const h = Math.max(4000 / (tan * asp * free), 3700 / tan);
+    return { x: 0, z: h * 0.075, h };
+  }
+  function overviewPose(pos, quat) {
+    const { x, z, h } = S.ovCam;
+    pos.set(x, h * 0.86, z + h * 0.51);
+    m1.lookAt(pos, v1.set(x, 0, z), v2.set(0, 1, 0));
+    quat.setFromRotationMatrix(m1);
+  }
+
+  const api = {
+    renderer, state: S, flight, solar, chase, camera,
+    get insideId() { return S.phase === 'inside' || S.phase === 'exiting' ? S.planet.id : null; },
+    get busy() { return S.phase === 'entering' || S.phase === 'exiting'; },
+
+    resize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      S.w = Math.max(1, Math.round(r.width)); S.h = Math.max(1, Math.round(r.height));
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(S.w, S.h, false);
+      camera.aspect = S.w / S.h;
+      camera.updateProjectionMatrix();
+      if (!S.ovFree) Object.assign(S.ovCam, overviewFit());
+    },
+    // Centre the action in the part of the screen that panels leave free.
+    setFocus(cx, cy) { S.offTX = S.w / 2 - cx; S.offTY = S.h / 2 - cy; if (!S.ovFree) Object.assign(S.ovCam, overviewFit()); },
+
+    start(id) { solar.track(); placeNear(id, 2.55, true); },
+    applyForm(profile) {
+      saiyan.applyForm(profile);
+      S.palette = profile.colors;
+      trail.uniforms.uA.value.set(profile.aura.color);
+      trail.uniforms.uB.value.set(profile.aura.color2);
+    },
+    burst(colors) { saiyan.burst(); sparks.emit(flight.pos, 30, colors, { spread: 0.5, speed: 7, life: 1 }); },
+
+    travelTo(id) {
+      if (api.busy) return false;
+      if (S.phase === 'inside') { if (S.planet.id === id) return false; S.next = id; beginExit(); return true; }
+      startAuto(id);
+      return true;
+    },
+    cancelAuto,
+    leave() { beginExit(); },
+    enterNear() { if (S.phase === 'space' && S.near && !S.auto) { S.blocked = null; startAuto(S.near.id, 0.1); } },
+
+    setOverview(open) { S.ovTarget = open ? 1 : 0; if (open) { S.ovFree = false; Object.assign(S.ovCam, overviewFit()); } },
+    resetOverview() { S.ovFree = false; Object.assign(S.ovCam, overviewFit()); },
+    panOverview(dx, dy) {
+      const k = (2 * S.ovCam.h * Math.tan((45 * Math.PI) / 360)) / S.h;
+      S.ovFree = true;
+      S.ovCam.x = clamp(S.ovCam.x - dx * k, -3600, 3600);
+      S.ovCam.z = clamp(S.ovCam.z - (dy * k) / 0.86, -3600, 3600);
+    },
+    zoomOverview(factor, px = S.w / 2, py = S.h / 2) {
+      const h = clamp(S.ovCam.h * factor, 900, Math.max(12000, overviewFit().h * 1.3)), real = h / S.ovCam.h;
+      const k = (2 * S.ovCam.h * Math.tan((45 * Math.PI) / 360)) / S.h;
+      S.ovFree = true;
+      S.ovCam.x += (px - S.w / 2 + S.offX) * k * (1 - real);
+      S.ovCam.z += ((py - S.h / 2 + S.offY) * k * (1 - real)) / 0.86;
+      S.ovCam.h = h;
+    },
+
+    // Screen position of a world point; returns false when behind the camera.
+    project(p, out) {
+      v1.copy(p).applyMatrix4(camera.matrixWorldInverse);
+      out.z = -v1.z;
+      v1.applyMatrix4(camera.projectionMatrix);
+      out.x = (v1.x * 0.5 + 0.5) * S.w; out.y = (0.5 - v1.y * 0.5) * S.h;
+      return out.z > 0;
+    },
+    // Tap picking: planets in space, holo-boards inside.
+    pick(px, py) {
+      const ray = new T.Raycaster();
+      ray.setFromCamera(new T.Vector2((px / S.w) * 2 - 1, 1 - (py / S.h) * 2), camera);
+      if (S.interior && S.ov < 0.5) {
+        const hit = ray.intersectObjects(S.interior.boards.map((b) => b.panel))[0];
+        return hit ? { board: S.interior.boards[hit.object.userData.board] } : null;
+      }
+      let best = null, bd = Infinity;
+      for (const p of solar.planets) {
+        const r = p.radius * p.group.scale.x * (S.ov > 0.5 ? 1.8 : 1.05);
+        if (ray.ray.distanceSqToPoint(p.pos) < r * r) { const d = p.pos.distanceTo(camera.position); if (d < bd) { bd = d; best = p; } }
+      }
+      return best ? { planet: best.id } : null;
+    },
+
+    update(rawDt, input, avatar) {
+      const dt = Math.min(rawDt, 0.1);
+      S.frameDt = Math.max(dt, 1e-4);
+      S.time += dt;
+      const calm = still();
+      solar.track();
+
+      // Fixed upper bound per step keeps flight identical at 30, 60 or 144 fps.
+      const steps = Math.max(1, Math.ceil(dt / 0.025));
+      const frozen = S.ov > 0.02 || S.ovTarget === 1;
+      if (!frozen) for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        if (S.phase === 'space') stepSpace(h, input);
+        else if (S.phase === 'inside') stepInside(h, input);
+        else stepTransition(h);
+      } else if (S.phase === 'space' && S.near) flight.pos.add(S.near.delta);
+
+      if (!frozen && (S.phase === 'space' || S.phase === 'inside')) {
+        const haze = S.phase === 'space' && S.near ? smooth(1.5, ENTER_AT, S.nearRadii) * 0.24 : 0;
+        if (haze > 0 && S.veil < 0.3) setVeilColors(S.near.look.atmosphere, S.near.look.atmosphere);
+        S.veil = damp(S.veil, haze, dt, calm ? 0.2 : 0.5);
+      }
+
+      // overview blend; from inside a planet the scene swaps behind the veil
+      const ovBefore = S.ov;
+      if (S.ov !== S.ovTarget) {
+        S.ov = clamp(S.ov + Math.sign(S.ovTarget - S.ov) * dt / (calm ? 0.35 : 1.25), 0, 1);
+        if (S.ov === S.ovTarget) on.overview(S.ovTarget === 1);
+      }
+      const inScene = S.interior && S.phase !== 'space' && S.ov < 0.5;
+      const scene = inScene ? S.interior.scene : solar.scene;
+      let veilNow = S.veil;
+      if (S.interior && S.ov > 0 && S.ov < 1) { if (ovBefore === 0) setVeilColors(S.interior.theme.horizon, S.planet.look.atmosphere); veilNow = Math.max(veilNow, smooth(0, 0.42, 0.5 - Math.abs(S.ov - 0.5))); }
+
+      // character
+      const charge = S.auto && S.auto.phase === 'charge' ? S.auto.power : 0;
+      const slow01 = clamp(flight.braking, 0, 1) * (1 - charge), sN = flight.speedN, bN = flight.boostN;
+      saiyan.root.position.copy(flight.pos);
+      saiyan.root.quaternion.copy(flight.quat);
+      saiyan.update(dt, S.time, {
+        hover: (1 - sN) * (1 - charge) * (1 - avatar.transform), fly: sN * (1 - bN) * (1 - slow01), boost: bN * (1 - slow01), brake: slow01 * 0.9, charge: charge + avatar.transform,
+      }, {
+        ...avatar, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, avatar.transform * 0.6), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
+        look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, avatar.transform),
+      });
+
+      chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, shoulder: S.phase === 'inside' && S.board ? 2.7 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });
+      if (S.interior) camera.position.y = Math.max(camera.position.y, S.interior.floorAt(camera.position.x, camera.position.z) + 0.6);
+      saiyan.root.visible = S.ov < 0.6 && camera.position.distanceTo(flight.pos) > 1.5;
+
+      if (S.ov > 0) {
+        const e = smooth(0, 1, S.ov);
+        overviewPose(v3, q1);
+        if (S.interior) { if (S.ov >= 0.5) { camera.position.copy(v3); camera.quaternion.copy(q1); } }
+        else { camera.position.lerp(v3, e); camera.quaternion.slerp(q1, e); }
+        camera.fov = S.interior ? (S.ov >= 0.5 ? 45 : chase.fov) : chase.fov + (45 - chase.fov) * e;
+        if (S.ov === 1) chase.snap(flight);
+      }
+      const big = 1 + smooth(0.3, 1, S.ov) * 0.9;
+      for (const p of solar.planets) {
+        if (p.group.scale.x !== big) { p.group.scale.setScalar(big); p.uniforms.uAmbient.value = (big - 1) * 0.55; p.uniforms.uRadius.value = p.radius * big; }
+        const hot = p.id === S.target || (S.near && S.near.id === p.id);
+        p.orbit.material.opacity = damp(p.orbit.material.opacity, (hot ? 0.42 : 0.13) + S.ov * 0.16, dt, 0.2);
+      }
+
+      // screen focus offset
+      S.offX = damp(S.offX, S.offTX, dt, 0.28); S.offY = damp(S.offY, S.offTY, dt, 0.28);
+      camera.setViewOffset(S.w, S.h, S.offX, S.offY, S.w, S.h);
+      camera.updateMatrixWorld();
+
+      // effects
+      const speedy = Math.max(bN, sN * 0.35);
+      trail.uniforms.uWidth.value = 0.2 + bN * 0.32;
+      v1.set(0, S.phase === 'inside' ? -0.55 : -0.6, 0).applyQuaternion(flight.quat).add(flight.pos);
+      trail.update(dt, v1, S.ov > 0.5 ? 0 : speedy * 0.9);
+      sparks.update(S.time, renderer.domElement.height);
+      if (!calm && speedy > 0.3 && !frozen) {
+        S.sparkDebt = (S.sparkDebt || 0) + dt * (14 + bN * 60);
+        const n = Math.min(6, S.sparkDebt | 0);
+        S.sparkDebt -= n;
+        sparks.emit(v1, n, S.phase === 'entering' ? ['#ffb070', '#ffffff'] : S.palette, { spread: 0.25, speed: 1.5, vel: v2.copy(flight.vel).multiplyScalar(0.72), life: 0.7 });
+      }
+      if (charge > 0 && !calm) sparks.emit(v2.copy(flight.pos), 1, S.palette, { spread: 1.6, speed: 0.6, life: 0.5 });
+      dust.mesh.visible = S.ov < 0.5 && !(calm && speedy < 0.1);
+      dust.update(flight.vel, calm ? speedy * 0.3 : Math.max(bN, sN * 0.4), S.interior ? 90 : 170);
+
+      // scene-specific updates
+      if (inScene) S.interior.update(dt, S.time, flight.pos, S.board);
+      else {
+        solar.animate(calm ? 0 : dt, S.time, camera, ratio);
+        fill.position.copy(camera.position);
+        fill.target.position.copy(flight.pos);
+        const tgt = S.target && solar.byId(S.target);
+        route.visible = !!tgt && (S.ov > 0.4 || !!S.auto) && S.phase === 'space';
+        if (route.visible) {
+          const a = route.geometry.attributes.position;
+          a.setXYZ(0, flight.pos.x, flight.pos.y, flight.pos.z); a.setXYZ(1, tgt.pos.x, tgt.pos.y, tgt.pos.z);
+          a.needsUpdate = true;
+          route.material.opacity = 0.1 + S.ov * 0.5;
+        }
+      }
+
+      renderer.autoClear = true;
+      renderer.render(scene, camera);
+      if (veilNow > 0.004) {
+        const u = veil.uniforms;
+        u.uTime.value += dt * (calm ? 0.05 : 0.5 + (api.busy ? 1.1 : 0));
+        u.uOpacity.value = veilNow;
+        
+        u.uHeat.value = damp(u.uHeat.value, S.phase === 'entering' && !calm ? 1 - smooth(0.5, 1.2, S.t) : 0, dt, 0.2);
+        u.uAspect.value = S.w / S.h;
+        renderer.autoClear = false;
+        renderer.render(veil.scene, veil.camera);
+      }
+      adapt(rawDt);
+    },
+  };
+
+  // Drop resolution when frames run long, and recover when there is headroom.
+  function adapt(dt) {
+    if (dt > 0.2 || document.hidden) return;
+    if (dt > 0.024) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
+    if (slow > 1.2 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); slow = 0; api.resize(); }
+    else if (fast > 12 && ratio < maxRatio) { ratio = Math.min(maxRatio, ratio * 1.15); fast = 0; api.resize(); }
+  }
+  api.resize();
+  return api;
+}

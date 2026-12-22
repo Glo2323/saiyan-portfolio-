@@ -125,7 +125,7 @@
   let starCanvasH = 0;
 
   const WORLD_W = 4600;
-  const WORLD_H = 3400;
+  const WORLD_H = 4100;
   // Solar system: all portfolio planets orbit a single central sun (heliocentric).
   const SUN = { x: WORLD_W / 2, y: WORLD_H / 2, r: 92, name: 'Solar Core' };
   const START_POS = { x: WORLD_W / 2, y: WORLD_H - 420 };
@@ -227,21 +227,23 @@
     return { id, name: p.name, colors: p.colors, dot: p.dot };
   });
 
-  // Heliocentric solar system (scaled-down, solar-system feel).
-  // Real-solar-system rules (scaled for readability):
-  // - Each planet orbits the central sun on its OWN path/line (no shared orbits).
-  // - Circular, concentric orbits around the sun keep paths separate so planets never overlap.
-  // - Spacing increases outward (like real planetary spacing) with clearance larger than planet sizes.
-  // - Inner orbits move faster (Kepler 3rd law): T^2 ? a^3 => omega = sqrt(mu / a^3).
-  const SOLAR_MU = 14000000; // gravitational parameter (visual units^3 / s^2), tuned for clear motion
+  // Heliocentric solar system (visually compressed, solar-system feel). Used by the 3D view, the radar and the 2D fallback.
+  // - Every planet has its own ellipse with the sun at one focus.
+  // - Eccentricities are small enough, and the gaps wide enough, that paths (plus rings and moons) never cross.
+  // - Inner orbits move faster (Kepler's 3rd law): T^2 ~ a^3 => omega = sqrt(mu / a^3).
+  const SOLAR_MU = 210000; // gravitational parameter (map units^3 / s^2): about 110 s per orbit innermost, 17 min outermost
   const SOLAR_ORBIT = (() => {
-    // Widely spaced radii (outward-growing gaps) so every planet has its own clear lane.
-    const radii = [400, 620, 840, 1080, 1320, 1560];
+    const orbits = [
+      { a: 400, e: 0.06, peri: 0.6 },
+      { a: 620, e: 0.05, peri: 2.4 },
+      { a: 850, e: 0.045, peri: 4.1 },
+      { a: 1090, e: 0.05, peri: 5.4 },
+      { a: 1410, e: 0.03, peri: 1.5 },
+      { a: 1770, e: 0.04, peri: 3.3 },
+    ];
     return (n) => {
-      const a = radii[n] || (400 + n * 240); // semi-major axis (orbit radius)
-      const e = 0; // circular orbits: distinct, non-crossing paths
-      const omega = Math.sqrt(SOLAR_MU / (a * a * a)); // inner planets orbit faster
-      return { a, e, peri: 0, omega };
+      const { a, e, peri } = orbits[n] || { a: 400 + n * 280, e: 0, peri: 0 };
+      return { a, e, peri, omega: Math.sqrt(SOLAR_MU / (a * a * a)) };
     };
   })();
   const orbitOf = (n) => SOLAR_ORBIT(n);
@@ -691,7 +693,13 @@
     },
   };
 
+  // 3D space view (space/). Null until it has started; the 2D world below remains as the no-WebGL fallback.
+  let space = null;
+  let spaceHud = null;
+  let spaceControls = null;
+
   function resizeCanvas() {
+    if (space) return;
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     canvas.width = WORLD_W * dpr;
     canvas.height = WORLD_H * dpr;
@@ -882,6 +890,7 @@
     if (aura.glow) root.style.setProperty('--form-glow', aura.glow);
     if (aura.scale != null) root.style.setProperty('--aura-scale', String(aura.scale));
     if (aura.opacity != null) root.style.setProperty('--aura-opacity', String(aura.opacity));
+    if (space) space.applyForm(p);
   }
 
   function setActiveForm(formId, opts = {}) {
@@ -904,6 +913,7 @@
   }
 
   function startTransformationSequence(formId) {
+    if (space) space.burst(formPalette(formId));
     const to = getForm(formId).id;
     if (state.transformSeq && state.transformSeq.to === to) return;
     const from = state.selectedFormId;
@@ -952,6 +962,7 @@
     if (to === state.selectedFormId && !state.transformSeq) {
       // small feedback re-transform
       triggerEnergyBurst();
+      if (space) space.burst(formPalette(to));
       spawnBurst(state.char.x, state.char.y, to, 18);
       return;
     }
@@ -1103,7 +1114,7 @@
   }
 
   function updateRouteLine() {
-    if (!worldLines) return;
+    if (space || !worldLines) return;
     const route = worldLines.querySelector('#routeLine');
     if (!route) return;
     let from = null, to = null;
@@ -1166,6 +1177,7 @@
   }
 
   function enterGalaxyMode() {
+    if (space) { setSpaceOverview(true); return; }
     if (state.mode === 'galaxy' || state.mode === 'transition') return;
     if (state.traveling || state.arrival) return;
     closePanelImmediate();
@@ -1184,6 +1196,7 @@
 
   function exitGalaxyMode(targetId, startTravel) {
     if (state.mode !== 'galaxy') return;
+    if (space) { state.pendingTravel = startTravel && targetId ? targetId : null; setSpaceOverview(false); return; }
     if (galaxyTooltip) { galaxyTooltip.classList.remove('visible'); galaxyTooltip.setAttribute('aria-hidden', 'true'); }
     state.galaxyDrag = null;
     state.galaxyFree = false;
@@ -1362,6 +1375,7 @@
   }
 
   function spawnBurst(x, y, formId, count = 40) {
+    if (space) return;
     const colors = formPalette(formId);
     const form = getForm(formId || state.selectedFormId);
     const sizeBoost = form.id === 'ssj3' ? 1.45 : (form.id === 'ui' ? 0.9 : 1);
@@ -1552,6 +1566,7 @@
   }
 
   function updateCharacterTransform() {
+    if (space) return;
     const tilt = state.charTilt || 0;
     character.style.transform = `translate(${state.char.x}px, ${state.char.y}px) translate(-50%, -50%) rotate(${tilt}deg)`;
   }
@@ -1889,6 +1904,7 @@
 
   function selectDestination(location) {
     if (!location) return;
+    if (space) { travelInSpace(location); return; }
     if (state.mode === 'galaxy') {
       selectPlanetFromGalaxy(location);
       return;
@@ -2209,7 +2225,7 @@
     }
   }
 
-  function openPanel(location) {
+  function openPanel(location, station) {
     panelKicker.textContent = location.kicker || 'Planet';
     panelTitle.textContent = location.title;
     if (location.id === 'about') {
@@ -2219,6 +2235,67 @@
     }
     infoPanel.classList.add('open');
     infoPanel.setAttribute('aria-hidden', 'false');
+    infoPanel.scrollTop = 0;
+    if (station != null) focusPanelStation(location, station);
+  }
+
+  // Sections of each planet's existing content that become holo-boards inside the planet.
+  const STATION_SELECTORS = {
+    about: '.profile-lead, .profile-mission-label, .profile-actions',
+    skills: '.skill-group, .skill-training',
+    projects: '.facility',
+    learning: '.timeline-item, .panel-note',
+    leadership: '.timeline-item',
+    career: '.card, .cta-row',
+  };
+
+  function getStations(id) {
+    const loc = getLocation(id);
+    const doc = document.createElement('template');
+    doc.innerHTML = id === 'about' ? profilePanelHTML() : loc.content;
+    const clean = (el) => {
+      if (!el) return '';
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll('[aria-hidden="true"]').forEach(n => n.remove());
+      return copy.textContent.replace(/[\u2705\u2197]/g, '').replace(/\s+/g, ' ').trim();
+    };
+    const texts = (root, sel) => Array.from(root.querySelectorAll(sel)).map(clean).filter(Boolean);
+    return Array.from(doc.content.querySelectorAll(STATION_SELECTORS[id])).map(el => {
+      const st = { kicker: loc.title, title: '', sub: '', lines: [], bullets: true };
+      if (el.matches('.profile-lead')) {
+        return { ...st, title: 'About Me', sub: PROFILE.name, lines: [clean(el.nextElementSibling)], bullets: false };
+      }
+      if (el.matches('.profile-mission-label')) {
+        const list = el.nextElementSibling;
+        const facts = Array.from(list.querySelectorAll('div')).map(d => `${clean(d.querySelector('dt'))}: ${clean(d.querySelector('dd'))}`);
+        return { ...st, title: clean(el), lines: facts.length ? facts : texts(list, 'li') };
+      }
+      if (el.matches('.profile-actions, .cta-row')) return { ...st, title: 'Connect', lines: texts(el, 'a') };
+      if (el.matches('.skill-group')) return { ...st, title: clean(el.querySelector('h3')), lines: texts(el, 'li') };
+      if (el.matches('.skill-training')) return { ...st, title: 'Current Training', sub: clean(el.querySelector('.skill-training-title')), lines: texts(el, 'li') };
+      if (el.matches('.facility')) {
+        return { ...st, title: clean(el.querySelector('.facility-name')), sub: clean(el.querySelector('.facility-project')) || clean(el.querySelector('.facility-status')),
+          lines: [clean(el.querySelector('.facility-summary')), clean(el.querySelector('.facility-tech'))].filter(Boolean), bullets: false };
+      }
+      if (el.matches('.timeline-item')) {
+        const [title, role] = clean(el.querySelector('strong')).split(' — ');
+        return { ...st, title, sub: [role, clean(el.querySelector('.timeline-meta'))].filter(Boolean).join(' · '), lines: texts(el, 'li, p') };
+      }
+      if (el.matches('.card')) return { ...st, title: clean(el.querySelector('h3')), lines: texts(el, 'p'), bullets: false };
+      const [title, ...rest] = clean(el).split(': ');
+      return { ...st, title, lines: rest.join(': ').replace(/\.$/, '').split(/, (?![^(]*\))/).map(t => t.replace(/^and /, '')) };
+    });
+  }
+
+  function focusPanelStation(location, station) {
+    const el = panelBody.querySelectorAll(STATION_SELECTORS[location.id])[station];
+    if (!el) return;
+    const head = el.querySelector('.facility-head:not(.static)');
+    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+    const top = el.getBoundingClientRect().top - infoPanel.getBoundingClientRect().top + infoPanel.scrollTop;
+    infoPanel.scrollTop = Math.max(0, top - 56);
+    el.classList.add('station-flash');
+    window.setTimeout(() => el.classList.remove('station-flash'), 1600);
   }
   function closePanelImmediate() {
     infoPanel.classList.remove('open');
@@ -2233,6 +2310,7 @@
       const loc = getLocation(state.currentLocationId);
       if (loc) return loc.navLabel || loc.category || loc.title || 'Uncharted Space';
     }
+    if (space && space.state.near) return `Near ${getLocation(space.state.near.id).navLabel}`;
     return 'Uncharted Space';
   }
 
@@ -2370,13 +2448,18 @@
 
     // solar orbit guides + sun marker (heliocentric radar)
     c.save();
+    c.beginPath();
+    c.arc(cx, cy, R + 4, 0, Math.PI * 2);
+    c.clip();
     c.strokeStyle = 'rgba(255, 196, 110, 0.10)';
     c.lineWidth = 0.8;
     for (const loc of locations) {
       const or = (loc.orbitA || loc.orbitRadius || 0) * scale;
+      const e = loc.orbitE || 0;
+      const peri = loc.periapsis || 0;
       if (or > 2 && or < R * 2.2) {
         c.beginPath();
-        c.arc(cx + (SUN.x - origin.x) * scale, cy + (SUN.y - origin.y) * scale, or, 0, Math.PI * 2);
+        c.ellipse(cx + (SUN.x - origin.x) * scale - Math.cos(peri) * or * e, cy + (SUN.y - origin.y) * scale - Math.sin(peri) * or * e, or, or * Math.sqrt(1 - e * e), peri, 0, Math.PI * 2);
         c.stroke();
       }
     }
@@ -2556,7 +2639,7 @@
   }
 
   function updateCharMarker() {
-    if (!charMarker) return;
+    if (space || !charMarker) return;
     const loc = state.currentLocationId ? getLocation(state.currentLocationId) : null;
     // Contextual: show only in large-scale galaxy overview perspective (not during normal exploration)
     const showGalaxyUI = isGalaxyUIVisible();
@@ -3005,6 +3088,7 @@
     // First-time visitors land straight into the Origin Prime dossier (who / what / why).
     if (opts.explore && firstTime) {
       introHint.style.opacity = '0';
+      if (space) spaceHud.toggleHelp(true);
       window.setTimeout(() => {
         if (briefOpen || state.mode !== 'explore' || state.traveling || state.arrival) return;
         const here = state.currentLocationId ? getLocation(state.currentLocationId) : null;
@@ -3068,12 +3152,14 @@
   }
 
   function tick(now) {
-    const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+    const realDt = Math.max(0, (now - state.lastTime) / 1000);
+    const dt = Math.min(0.05, realDt);
     state.lastTime = now;
     state.dt = dt;
 
     // planets/rotations/glows remain alive in all modes (overview feels alive)
-    updateOrbits(dt);
+    updateOrbits(space ? Math.min(0.25, realDt) : dt);
+    if (space) { tickSpace(now, dt, realDt); requestAnimationFrame(tick); return; }
     // keep anchored character following its planet's orbit even in galaxy/transition views
     syncAnchorToPlanet();
     // opening camera approach (no-op after it settles or once the explorer departs)
@@ -3100,6 +3186,192 @@
     updateParticles(dt);
     drawParticles();
     requestAnimationFrame(tick);
+  }
+
+  // ---- 3D space view ----------------------------------------------------------------------
+  // app.js keeps owning content, forms, panels and the scouter; the engine reports where the explorer is.
+  let spaceAvatarClock = 0;
+  let spaceUiClock = 0;
+  let openOnArrival = null;
+
+  function tickSpace(now, dt, realDt) {
+    const S = space.state;
+    updateTransformationSequence(now);
+
+    // mirror flight state into the fields the scouter, radar and avatar already read
+    const moving = S.auto || space.busy;
+    const targetId = S.auto ? S.auto.id : (S.next || (S.planet && S.planet.id));
+    state.traveling = !!moving;
+    state.travel = moving ? {
+      location: getLocation(targetId),
+      phase: S.auto && S.auto.phase === 'charge' ? 'charge' : 'cruise', phaseStart: now, launchDur: 1, exitDur: 1,
+    } : null;
+    state.charge = S.auto && S.auto.phase === 'charge' ? S.auto.power : 0;
+    state.hyperspace = S.auto && S.auto.phase === 'cruise' ? 1 : 0;
+    const inside = S.phase === 'inside' ? getLocation(S.planet.id) : null;
+    if (inside) { state.char.x = inside.x; state.char.y = inside.y; }
+    else { state.char.x = SUN.x + space.flight.pos.x / 2; state.char.y = SUN.y + space.flight.pos.z / 2; }
+
+    spaceAvatarClock += dt;
+    if (spaceAvatarClock > 0.045) { updateAvatar(now, Math.min(0.1, spaceAvatarClock)); spaceAvatarClock = 0; }
+
+    const av = state.avatar;
+    const profile = getFormProfile(state.selectedFormId);
+    const seq = state.transformSeq;
+    space.update(realDt, spaceControls.read(), {
+      hairLift: av.lift, hairFlow: Math.max(av.flow, space.flight.speedN * 0.5 + space.flight.boostN * 0.6),
+      auraOpacity: profile.aura.opacity, auraScale: profile.aura.scale,
+      transform: seq ? Math.sin(clamp((now - seq.start) / seq.dur, 0, 1) * Math.PI) : 0,
+      lightning: state.selectedFormId === 'ssj2',
+    });
+    spaceHud.update(dt, { panelOpen: infoPanel.classList.contains('open') });
+
+    spaceUiClock += dt;
+    if (spaceUiClock > 0.12) { spaceUiClock = 0; updateProgressUI(); updateSpaceFocus(); }
+  }
+
+  // Keep the explorer centred in the area the open panels leave free.
+  function updateSpaceFocus() {
+    const w = viewport.clientWidth, h = viewport.clientHeight;
+    const wide = window.innerWidth > 980;
+    const open = infoPanel.classList.contains('open');
+    const left = wide ? navPanel.offsetLeft + navPanel.offsetWidth : 0;
+    const right = wide && open ? infoPanel.offsetLeft : w;
+    viewport.style.setProperty('--focus-x', `${Math.round((left + right) / 2 - w / 2)}px`);
+    space.setFocus((left + right) / 2, !wide && open ? Math.max(90, infoPanel.offsetTop / 2) : h * (h < 380 && state.mode === 'explore' ? 0.34 : 0.5));
+  }
+
+  function setSpaceOverview(open) {
+    if (open && (state.mode !== 'explore' || state.traveling)) return;
+    if (open) { closePanelImmediate(); state.overviewTargetId = null; state.pendingTravel = null; }
+    hideGalaxyTooltip();
+    spaceControls.release();
+    state.mode = 'transition';
+    state.transitionTo = open ? 'galaxy' : 'explore';
+    space.setOverview(open);
+    setModeClasses();
+  }
+
+  function travelInSpace(location) {
+    if (state.mode === 'transition') return;
+    state.targetLocationId = location.id;
+    space.state.target = location.id;
+    if (state.mode === 'galaxy') { state.overviewTargetId = location.id; exitGalaxyMode(location.id, true); return; }
+    introHint.style.opacity = '0';
+    if (space.insideId === location.id) { if (!space.busy) openPanel(location); return; }
+    if (space.state.auto && space.state.auto.id === location.id) return;
+    if (space.travelTo(location.id)) {
+      openOnArrival = location.id; // chosen from the scouter: show its content on arrival, as before
+      closePanelImmediate();
+      setMissionStatus(`Target Locked · ${location.destLabel}`, 'locked');
+    }
+    updateProgressUI();
+  }
+
+  function onSpaceAction(action) {
+    if (state.mode !== 'explore') return;
+    const S = space.state;
+    if (action === 'help') { spaceHud.toggleHelp(); return; }
+    if (S.phase === 'space' && action === 'interact') space.enterNear();
+    if (S.phase !== 'inside') return;
+    if (action === 'leave') space.leave();
+    if (action === 'interact') openPanel(getLocation(S.planet.id), S.board ? S.board.index : null);
+  }
+
+  const spaceEvents = {
+    autopilot(phase, id) {
+      const label = getLocation(id).destLabel;
+      if (phase === 'charge') triggerEnergyBurst();
+      else if (phase === 'cruise') setMissionStatus('Hyperdrive Engaged', 'travel');
+      else if (phase === 'approach') setMissionStatus(`Arriving · ${label}`, 'arriving');
+      else { openOnArrival = null; setMissionStatus('Exploring Galaxy', 'normal'); }
+    },
+    entering(id) {
+      state.targetLocationId = id;
+      space.state.target = id;
+      setMissionStatus(`Entering ${getLocation(id).destLabel}`, 'arriving');
+    },
+    entered(id) {
+      const loc = getLocation(id);
+      state.currentLocationId = id;
+      state.anchor = { planetId: id, offsetX: 0, offsetY: 0 };
+      state.visited.add(id);
+      state.arrivalPoseUntil = performance.now() + 1600;
+      setMissionStatus(`Exploring ${loc.destLabel}`, 'normal');
+      updateProgressUI();
+      const show = openOnArrival === id;
+      openOnArrival = null;
+      if (show) window.setTimeout(() => { if (space.insideId === id && !space.busy && state.mode === 'explore') openPanel(loc); }, 1500);
+    },
+    leaving() { closePanelImmediate(); },
+    left() {
+      state.currentLocationId = null;
+      state.anchor = null;
+      if (!space.state.next) { state.targetLocationId = null; space.state.target = null; }
+      setMissionStatus('Exploring Galaxy', 'normal');
+      updateProgressUI();
+    },
+    overview(open) {
+      state.mode = open ? 'galaxy' : 'explore';
+      setModeClasses();
+      const pending = state.pendingTravel;
+      state.pendingTravel = null;
+      if (open) return;
+      state.overviewTargetId = null;
+      if (pending) travelInSpace(getLocation(pending));
+    },
+  };
+
+  async function startSpace() {
+    const spaceCanvas = document.getElementById('spaceCanvas');
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (!spaceCanvas || !probe || new URLSearchParams(window.location.search).get('view') === '2d') return false;
+    const lose = probe.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    const { createSpace, createControls, createHud } = await import('./space/index.js');
+    if (document.fonts) await Promise.race([Promise.all(['700 40px Orbitron', '500 34px Inter'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(done => window.setTimeout(done, 1500))]);
+    document.body.classList.add('space-3d'); // shows the canvas, so it has a size
+    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents });
+    const layer = document.getElementById('planetTags');
+    spaceHud = createHud({
+      engine, locations, layer,
+      onSelect: (id) => selectDestination(getLocation(id)),
+      onPrompt: () => onSpaceAction('interact'),
+      onLeave: () => onSpaceAction('leave'),
+      statusOf: (loc) => destinationStatus(loc).key,
+      onHover: (loc, evt) => { if (!loc) hideGalaxyTooltip(); else showGalaxyTooltip(loc, evt); },
+    });
+    spaceControls = createControls({
+      surface: spaceCanvas, engine,
+      isBlocked: () => briefOpen,
+      isOverview: () => state.mode === 'galaxy',
+      onAction: onSpaceAction,
+      onTap: (x, y) => {
+        const hit = state.mode === 'transition' ? null : engine.pick(x, y);
+        if (hit && hit.planet) selectDestination(getLocation(hit.planet));
+        else if (hit && hit.board) openPanel(getLocation(engine.state.planet.id), hit.board.index);
+      },
+    });
+    space = engine;
+    // the hand-drawn avatar becomes the live pilot portrait in the scouter
+    const portrait = document.getElementById('pilotPortrait');
+    character.removeAttribute('style');
+    portrait.appendChild(character);
+    portrait.hidden = false;
+    state.anchor = null;
+    state.currentLocationId = null;
+    state.targetLocationId = null;
+    state.visited.clear();
+    space.start('about');
+    space.applyForm(getFormProfile(state.selectedFormId));
+    toggleTransformPanel(true); // keep the flight view clear; expands on demand
+    if (window.matchMedia('(pointer: coarse)').matches) document.getElementById('galaxyHint').textContent = 'Drag to pan · Pinch to zoom · Tap a planet to fly there';
+    window.addEventListener('resize', () => { space.resize(); updateSpaceFocus(); });
+    spaceCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.location.replace(window.location.pathname + '?view=2d&brief=0'); });
+    if (new URLSearchParams(window.location.search).has('debug')) window.saiyanSpace = space;
+    updateSpaceFocus();
+    updateProgressUI();
+    return true;
   }
 
   // events
@@ -3150,13 +3422,19 @@
   closePanel.addEventListener('click', closePanelImmediate);
   menuToggle.addEventListener('click', () => toggleMenu());
   if (galaxyToggle) galaxyToggle.addEventListener('click', () => toggleGalaxyMode());
-  window.addEventListener('resize', () => { resizeCanvas(); resizeStarCanvas(); sizeScouterRadar(); worldToCameraTransform(); updateNebulaParallax(); updateProgressUI(); });
+  window.addEventListener('resize', () => {
+    sizeScouterRadar();
+    if (!space) { resizeCanvas(); resizeStarCanvas(); worldToCameraTransform(); updateNebulaParallax(); }
+    updateProgressUI();
+  });
   document.addEventListener('keydown', (e) => {
     if (briefOpen) {
       if (e.key === 'Escape') { e.preventDefault(); closeBrief(); }
       return;
     }
     if (e.key === 'Escape') {
+      if (space && spaceHud.helpOpen) { spaceHud.toggleHelp(false); return; }
+      if (space && space.state.auto) { space.cancelAuto(); return; }
       if (state.mode === 'galaxy') { exitGalaxyMode(null, false); return; }
       closePanelImmediate(); toggleMenu(false);
       return;
@@ -3171,7 +3449,7 @@
 
   // Galaxy overview navigation: drag to pan, wheel/pinch to zoom, double-click to re-center.
   function isGalaxyPannable() {
-    return state.mode === 'galaxy';
+    return !space && state.mode === 'galaxy';
   }
   function galaxyViewFromClient(clientX, clientY) {
     const rect = viewport.getBoundingClientRect();
@@ -3250,9 +3528,6 @@
   // init
   locations.forEach(loc => { loc.paused = false; updatePlanetPosition(loc); });
   applyCharacterConfig();
-  resizeCanvas();
-  resizeStarCanvas();
-  drawWorldLines();
   renderIslands();
   renderTransformPanel();
   renderCommandActions();
@@ -3261,57 +3536,75 @@
   initTransformPanelInteractions();
   // On narrow screens the expanded panel would cover the character: start collapsed, expand on demand.
   if (window.matchMedia('(max-width: 760px)').matches) toggleTransformPanel(true);
-  // Phase 20 — begin landed at Origin Prime (no travel animation on initial load)
-  const originLocation = getLocation('about');
-  if (originLocation) {
-    originLocation.paused = false;
-    updatePlanetPosition(originLocation);
-    state.currentLocationId = originLocation.id;
-    state.targetLocationId = originLocation.id;
-    state.visited.add(originLocation.id);
-    attachToPlanet(originLocation); // explorer is already on the Origin Prime pad
-  } else {
-    state.char.x = START_POS.x;
-    state.char.y = START_POS.y;
-    state.cameraZoom = state.focusZoom || 1.12;
-  }
-  state.arrival = null;
-  state.traveling = false;
-  state.travel = null;
-  state.mode = 'explore';
+  function startFlatWorld() {
+    world.style.width = WORLD_W + 'px';
+    world.style.height = WORLD_H + 'px';
+    resizeCanvas();
+    resizeStarCanvas();
+    drawWorldLines();
+    // Phase 20 — begin landed at Origin Prime (no travel animation on initial load)
+    const originLocation = getLocation('about');
+    if (originLocation) {
+      originLocation.paused = false;
+      updatePlanetPosition(originLocation);
+      state.currentLocationId = originLocation.id;
+      state.targetLocationId = originLocation.id;
+      state.visited.add(originLocation.id);
+      attachToPlanet(originLocation); // explorer is already on the Origin Prime pad
+    } else {
+      state.char.x = START_POS.x;
+      state.char.y = START_POS.y;
+      state.cameraZoom = state.focusZoom || 1.12;
+    }
+    state.arrival = null;
+    state.traveling = false;
+    state.travel = null;
+    state.mode = 'explore';
 
-  // Opening camera approach: wide and above the landing pad, settling into exploration view.
-  const settleZoom = state.focusZoom || 1.12;
-  state.baseZoom = settleZoom;
-  if (!prefersReducedMotion()) {
-    state.cameraZoom = 0.86;
-    state.introCam = { start: performance.now(), dur: 1800, fromZoom: 0.86, toZoom: settleZoom, fromX: 0, fromY: -170 };
-    state.introOffsetX = 0;
-    state.introOffsetY = -170;
-  } else {
-    state.cameraZoom = settleZoom;
-    state.introCam = null;
-    state.introOffsetX = 0;
-    state.introOffsetY = 0;
+    // Opening camera approach: wide and above the landing pad, settling into exploration view.
+    const settleZoom = state.focusZoom || 1.12;
+    state.baseZoom = settleZoom;
+    if (!prefersReducedMotion()) {
+      state.cameraZoom = 0.86;
+      state.introCam = { start: performance.now(), dur: 1800, fromZoom: 0.86, toZoom: settleZoom, fromX: 0, fromY: -170 };
+      state.introOffsetX = 0;
+      state.introOffsetY = -170;
+    } else {
+      state.cameraZoom = settleZoom;
+      state.introCam = null;
+      state.introOffsetX = 0;
+      state.introOffsetY = 0;
+    }
+    state.cameraTarget.x = state.char.x;
+    state.cameraTarget.y = state.char.y;
+    state.camera.x = state.char.x;
+    state.camera.y = state.char.y;
+    state.view = { x: state.char.x, y: state.char.y, zoom: state.cameraZoom };
+    state.viewTarget = { x: state.char.x, y: state.char.y, zoom: state.cameraZoom };
+    updateCharacterTransform();
+    worldToCameraTransform();
+    updateNebulaParallax();
+    drawStars(performance.now());
+    for (let i = 0; i < 60; i++) state.particles.push(makeAmbientParticle());
   }
-  state.cameraTarget.x = state.char.x;
-  state.cameraTarget.y = state.char.y;
-  state.camera.x = state.char.x;
-  state.camera.y = state.char.y;
-  state.view = { x: state.char.x, y: state.char.y, zoom: state.cameraZoom };
-  state.viewTarget = { x: state.char.x, y: state.char.y, zoom: state.cameraZoom };
+
   setModeClasses();
   setForm('base', { silent: true, instant: true });
   if (character) character.dataset.expression = 'neutral';
-  updateAvatar(performance.now(), 0.016);
-  updateCharacterTransform();
-  worldToCameraTransform();
-  updateNebulaParallax();
-  drawStars(performance.now());
-  updateProgressUI();
-  for (let i = 0; i < 60; i++) state.particles.push(makeAmbientParticle());
   initBrief();
-  requestAnimationFrame(tick);
-  // First-time visitors: camera settles on Origin Prime, then the scouter boot + guide begins.
-  maybeAutoOpenBrief();
+  startSpace().catch((err) => {
+    console.warn('3D view unavailable, using the 2D galaxy.', err);
+    space = null;
+    return false;
+  }).then((ok) => {
+    document.body.classList.toggle('space-3d', ok);
+    if (!ok) startFlatWorld();
+    document.body.classList.remove('space-loading');
+    updateAvatar(performance.now(), 0.016);
+    updateProgressUI();
+    state.lastTime = performance.now();
+    requestAnimationFrame(tick);
+    // First-time visitors: the view settles on Origin Prime, then the scouter boot + guide begins.
+    maybeAutoOpenBrief();
+  });
 })();

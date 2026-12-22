@@ -7,6 +7,9 @@ import { createTrail, createSparks, createSpeedDust, createVeil } from './effect
 import { createFlight, createChaseCamera, SPACE_TUNING, INTERIOR_TUNING, damp, clamp, wrapAngle } from './flight.js';
 import { createInterior, interiorTheme, BOUNDS, CEILING } from './interiors.js';
 import { createInnovationPrime } from './innovation-prime.js';
+import { createPowerup } from './powerup.js';
+import { createAudio } from './audio.js';
+import { patchScene } from './surge.js';
 
 const ENTER_AT = 1.16;      // planet radii: atmosphere entry, always
 const DIVE_FROM = 1.42;     // planet radii: entry when heading in fast
@@ -15,7 +18,7 @@ const APPROACH_AT = 2.8;    // planet radii: approach zone
 const WARP = 1150;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export function createSpace({ canvas, locations, characterConfig, getStations, still, on }) {
+export function createSpace({ canvas, locations, characterConfig, getStations, still, on, settings }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const quality = coarse || Math.min(window.innerWidth, window.innerHeight) < 600 ? 0.7 : 1;
@@ -53,9 +56,12 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   };
   const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion(), m1 = new T.Matrix4();
   const noInput = { thrust: 0, brake: 0, turn: 0, climb: 0, boost: false };
-  const drive = { ...noInput };
+  const drive = { ...noInput }, held = { ...noInput };
 
-  function mount(scene) { scene.add(saiyan.root, trail.mesh, sparks.mesh, dust.mesh); }
+  const audio = createAudio(settings);
+  const power = createPowerup({ renderer, camera, flight, saiyan, solar, quality, settings, audio, on: on.power, obstruct: (from, dir, dist) => (S.interior ? interiorObstruct : spaceObstruct)(from, dir, dist) });
+
+  function mount(scene) { scene.add(saiyan.root, trail.mesh, sparks.mesh, dust.mesh, power.group); }
   mount(solar.scene);
 
   function prepare(id) {
@@ -63,6 +69,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const p = solar.byId(id), make = p.world ? createInnovationPrime : createInterior;
       const it = make(id, getStations(id), locations.indexOf(p.loc), quality, p.uniforms);
       interiors.set(id, it);
+      patchScene(it.scene);
       const compiled = renderer.compileAsync ? renderer.compileAsync(it.scene, camera).catch(() => {}) : Promise.resolve();
       compiled.then(() => warm(it));
     }
@@ -122,6 +129,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     S.arriving = 2.4;
     S.auto = null;
     mount(it.scene);
+    power.enter(it);
     if (it.travel) {
       // Round world: come out of the clouds above the same ground seen from space.
       const back = S.planet.surface.getWorldQuaternion(q1).invert();
@@ -137,6 +145,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   }
   function beginExit() {
     if (S.phase !== 'inside') return;
+    power.settleNow();
     S.phase = 'exiting';
     S.t = 0;
     S.board = null;
@@ -147,6 +156,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   function returnToSpace() {
     const p = S.planet;
     mount(solar.scene);
+    power.enter(null);
     const it = S.interior;
     if (it.travel) { // leave above the same ground
       it.normal(v3).applyQuaternion(p.surface.getWorldQuaternion(q1));
@@ -175,6 +185,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
   // ---- autopilot -------------------------------------------------------------------------
   function startAuto(id, charge = 0.85) {
+    power.settleNow();
     S.auto = { id, phase: 'charge', t: 0, charge, power: 0 };
     saiyan.burst();
     prepare(id);
@@ -340,7 +351,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   // On a round world the ground turns under the character; effects already in the air move with it.
   function roll(it) {
     it.travel(flight.pos, v2);
-    trail.shift(v2); sparks.shift(v2); dust.shift(v2);
+    trail.shift(v2); sparks.shift(v2); dust.shift(v2); power.shift(v2);
   }
 
   function stepTransition(dt) {
@@ -388,7 +399,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   }
 
   const api = {
-    renderer, state: S, flight, solar, chase, camera,
+    renderer, power, audio, state: S, flight, solar, chase, camera,
     get insideId() { return S.phase === 'inside' || S.phase === 'exiting' ? S.planet.id : null; },
     get busy() { return S.phase === 'entering' || S.phase === 'exiting'; },
 
@@ -412,11 +423,19 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const next = () => { if (p.world.buildStep()) idle(next, { timeout: 1500 }); else prepare(p.id); };
       window.setTimeout(() => idle(next, { timeout: 1500 }), 1200);
     },
-    applyForm(profile) {
-      saiyan.applyForm(profile);
+    applyForm(profile, id) {
+      saiyan.applyForm(profile, id);
+      power.settled(id, profile);
       S.palette = profile.colors;
       trail.uniforms.uA.value.set(profile.aura.color);
       trail.uniforms.uB.value.set(profile.aura.color2);
+    },
+    // Begin a transformation. Hands-on flight pauses for it; autopilot, planet entry and the overview do not.
+    transform(id, profile) {
+      const free = !!S.auto || api.busy || S.ov > 0 || S.ovTarget === 1;
+      if (S.arriving > 0) S.arriving = 0;
+      power.start(id, profile, { free });
+      if (power.fx() && id !== 'base') saiyan.ahead(profile);
     },
     burst(colors) { saiyan.burst(); sparks.emit(flight.pos, 30, colors, { spread: 0.5, speed: 7, life: 1 }); },
 
@@ -472,7 +491,10 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     },
 
     update(rawDt, input, avatar) {
-      const dt = Math.min(rawDt, 0.1);
+      const real = Math.min(rawDt, 0.1);
+      power.advance(real, input);
+      const dt = real * power.slow; // a beat of slow motion as the form changes
+      if (power.locked) input = Object.assign(held, noInput, { brake: flight.speed > 0.5 ? 1 : 0 });
       S.frameDt = Math.max(dt, 1e-4);
       S.time += dt;
       const calm = still();
@@ -509,16 +531,19 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const charge = S.auto && S.auto.phase === 'charge' ? S.auto.power : 0;
       const slow01 = clamp(flight.braking, 0, 1) * (1 - charge), sN = flight.speedN, bN = flight.boostN;
       saiyan.root.position.copy(flight.pos);
+      saiyan.root.position.y += power.lift;
       saiyan.root.quaternion.copy(flight.quat);
-      saiyan.update(dt, S.time, {
-        hover: (1 - sN) * (1 - charge) * (1 - avatar.transform), fly: sN * (1 - bN) * (1 - slow01), boost: bN * (1 - slow01), brake: slow01 * 0.9, charge: charge + avatar.transform,
-      }, {
-        ...avatar, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, avatar.transform * 0.6), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
-        look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, avatar.transform),
+      const show = power.look(avatar.arcs), hold = power.hold, rest = 1 - hold;
+      const pose = { ...power.poses, hover: (1 - sN) * (1 - charge) * rest, fly: sN * (1 - bN) * (1 - slow01) * rest, boost: bN * (1 - slow01) * rest, brake: slow01 * 0.9 * rest };
+      pose.charge = (pose.charge || 0) + charge * rest;
+      saiyan.update(dt, S.time, pose, {
+        ...avatar, ...show, px: renderer.domElement.height, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, show.charge), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
+        look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
       });
 
       chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, ground: S.interior ? flight.pos.y - S.interior.floorAt(flight.pos.x, flight.pos.z) : Infinity, shoulder: S.phase === 'inside' && S.board ? 2.7 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });
       if (S.interior) camera.position.y = Math.max(camera.position.y, S.interior.floorAt(camera.position.x, camera.position.z) + 0.6);
+      if (S.ov === 0) power.shoot(real);
       saiyan.root.visible = S.ov < 0.6 && camera.position.distanceTo(flight.pos) > 1.5;
 
       if (S.ov > 0) {
@@ -557,6 +582,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       dust.mesh.visible = S.ov < 0.5 && !(calm && speedy < 0.1);
       dust.update(flight.vel, calm ? speedy * 0.3 : Math.max(bN, sN * 0.4), S.interior ? 90 : 170);
 
+      power.paint(dt, saiyan.aura.power, S.ov > 0.5);
+
       // scene-specific updates
       if (inScene) S.interior.update(dt, S.time, flight.pos, S.board);
       else {
@@ -575,6 +602,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
       renderer.autoClear = true;
       renderer.render(scene, camera);
+      power.screen(S.w / S.h, S.ov > 0);
       if (veilNow > 0.004) {
         const u = veil.uniforms;
         u.uTime.value += dt * (calm ? 0.05 : 0.5 + (api.busy ? 1.1 : 0));
@@ -593,7 +621,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   function adapt(dt) {
     if (dt > 0.2 || document.hidden) return;
     if (dt > 0.024) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
-    if (slow > 1.2 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); slow = 0; api.resize(); }
+    if (slow > 1.2 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); power.strain(); slow = 0; api.resize(); }
     else if (fast > 12 && ratio < maxRatio) { ratio = Math.min(maxRatio, ratio * 1.15); fast = 0; api.resize(); }
   }
   api.resize();

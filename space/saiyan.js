@@ -1,7 +1,8 @@
 // The 3D Saiyan: same outfit, skin, curly hair and form profiles as the SVG avatar (CHARACTER_CONFIG),
 // built as a small jointed rig so poses can blend between hover, flight, boost, braking and power-up.
 import * as T from '../vendor/three.min.js';
-import { NOISE } from './glsl.js';
+import { createAura } from './aura.js';
+import { formFx } from './forms.js';
 
 const damp = (c, t, dt, s) => c + (t - c) * (1 - Math.exp(-dt / s));
 
@@ -12,6 +13,12 @@ const POSES = {
   boost: { shX: [0.35, -2.95], shZ: [0.18, 0.06], el: [-0.1, -0.06], hip: [0.05, 0.02], hipZ: [0.03, 0.03], kn: [0.05, 0.14], head: -0.6 },
   brake: { shX: [-0.75, -0.75], shZ: [0.75, 0.75], el: [-0.5, -0.5], hip: [-0.6, -0.25], hipZ: [0.12, 0.12], kn: [0.75, 0.45], head: 0.1 },
   charge: { shX: [-0.1, -0.1], shZ: [0.62, 0.62], el: [-1.45, -1.45], hip: [-0.2, -0.2], hipZ: [0.24, 0.24], kn: [0.45, 0.45], head: 0.12 },
+  // transformation stances
+  roar: { shX: [0.32, 0.32], shZ: [0.78, 0.78], el: [-1.15, -1.15], hip: [-0.24, -0.24], hipZ: [0.34, 0.34], kn: [0.55, 0.55], head: -0.42 },
+  release: { shX: [0.38, 0.38], shZ: [0.62, 0.62], el: [-0.42, -0.42], hip: [-0.04, -0.12], hipZ: [0.26, 0.26], kn: [0.14, 0.24], head: -0.08 },
+  gather: { shX: [-0.62, -0.62], shZ: [-0.04, -0.04], el: [-1.5, -1.5], hip: [-0.1, -0.35], hipZ: [0.06, 0.06], kn: [0.2, 0.7], head: 0.3 },
+  calm: { shX: [0.06, 0.06], shZ: [0.2, 0.2], el: [-0.16, -0.16], hip: [0, -0.16], hipZ: [0.05, 0.05], kn: [0.06, 0.34], head: 0.22 },
+  open: { shX: [0.12, 0.12], shZ: [0.62, 0.62], el: [-0.24, -0.24], hip: [0.04, -0.3], hipZ: [0.06, 0.06], kn: [0.08, 0.62], head: -0.12 },
 };
 
 export function createSaiyan(config) {
@@ -32,7 +39,24 @@ export function createSaiyan(config) {
       s.uniforms.uRimAmt = rimAmt;
       s.fragmentShader = 'uniform vec3 uRim; uniform float uRimAmt;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
         'float rimK = pow(1. - max(dot(normalize(normal), normalize(vViewPosition)), 0.), 2.6); outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>');
-      if (hair) {
+      if (hair === 'lock') {
+        Object.assign(s.uniforms, hairU, lockU);
+        s.vertexShader = `attribute vec3 curl, outward; attribute vec4 lk; attribute float mane; uniform float uLift, uFlow, uTime, uLen, uUp, uThick, uMane, uDrift;
+          vec3 strandAt(float t, vec3 dir, float len){
+            vec3 p = curl + dir * len * t;
+            if (mane > .5) p = curl + outward * vec3(.07, 0., .07) * sin(min(t * 2.2, 1.57)) * step(.001, len) + vec3(outward.x * .1, -len, -.16 * len) * t * (.55 + .45 * t) + vec3(0., .05, -.05) * sin(t * 3.14) * step(.001, len);
+            float w = uTime * mix(5.5, 1.5, uDrift) + lk.w * 6.28 + t * 4.;
+            p += vec3(sin(w), 0., cos(w * .8)) * t * t * (.008 + uDrift * .035 + uLift * .006) * step(.001, len) * (1. + mane * 1.6);
+            p += vec3(0., -1.15, -.18) * uFlow * len * t * t * (mane > .5 ? .35 : .95); return p; }
+` + s.vertexShader.replace('#include <beginnormal_vertex>', `
+          float lkT = lk.z, crown = smoothstep(-.35, .55, outward.y);
+          float lkLen = mane > .5 ? uMane * (.5 + .34 * lk.w) : uLen * (.6 + .75 * lk.w) * (.5 + .5 * crown) * (1. + uLift * .25);
+          vec3 lkDir = normalize(mix(outward, vec3(outward.x * .75, 1., outward.z * .6 - .2), uUp * (.4 + .6 * crown)));
+          vec3 lkP = strandAt(lkT, lkDir, lkLen), lkF = normalize(strandAt(lkT + .06, lkDir, lkLen) - strandAt(lkT - .06, lkDir, lkLen) + lkDir * 1e-4);
+          vec3 lkA = normalize(cross(lkF, vec3(.31, .17, .93))), lkB = cross(lkF, lkA); vec3 lkN = lkA * lk.x + lkB * lk.y;
+          float lkR = (mane > .5 ? .04 : .05 * (.75 + .5 * lk.w)) * uThick * pow(max(1. - lkT, 0.), mane > .5 ? .6 : .85) * (1. + .13 * sin(lkT * 24. + lk.w * 9. + atan(lk.y, lk.x))) * smoothstep(0., .03, lkLen);
+          vec3 objectNormal = normalize(lkN + lkF * .25);`).replace('#include <begin_vertex>', 'vec3 transformed = lkP + lkN * lkR;');
+      } else if (hair) {
         Object.assign(s.uniforms, hairU);
         s.vertexShader = 'attribute vec3 curl; uniform float uLift, uFlow, uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `
           vec3 transformed = position; vec3 local = position - curl;
@@ -44,7 +68,7 @@ export function createSaiyan(config) {
           transformed.x += sin(uTime * 5. + curl.y * 20.) * .004 * (uFlow + uLift);`);
       }
     };
-    m.customProgramCacheKey = () => (hair ? 'saiyan-hair' : 'saiyan-toon');
+    m.customProgramCacheKey = () => (hair ? `saiyan-hair-${hair}` : 'saiyan-toon');
     return m;
   }
 
@@ -151,66 +175,58 @@ export function createSaiyan(config) {
   }
   add(head, T.mergeGeometries(curls), mat.hair);
 
-  // aura: flame shell, additive
-  const auraU = { uTime: { value: 0 }, uA: { value: new T.Color('#fff') }, uB: { value: new T.Color('#fff') }, uPower: { value: 0.1 }, uDir: { value: 1 } };
-  const aura = new T.Mesh(new T.SphereGeometry(1, 40, 28), new T.ShaderMaterial({
-    uniforms: auraU, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-    vertexShader: `#define OCTAVES 3
-      uniform float uTime, uDir, uPower; varying vec3 vN, vV, vP; ${NOISE}
-      void main(){ vec3 p = position; float along = p.y * uDir; float tail = smoothstep(-.3, 1., along);
-        float f = fbm(vec3(p.x * 3., p.y * 2. - uTime * 3.4 * uDir, p.z * 3.));
-        p.xz *= 1. - tail * .55; p.xz *= 1. + (f - .45) * (.35 + uPower * .5); p.y += uDir * tail * (.12 + f * .75 * (.4 + uPower));
-        vP = position; vec4 v = modelViewMatrix * vec4(p, 1.); vV = -v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `#define OCTAVES 3
-      uniform float uTime, uPower, uDir; uniform vec3 uA, uB; varying vec3 vN, vV, vP; ${NOISE}
-      void main(){ float r = 1. - abs(dot(normalize(vN), normalize(vV))); vec2 ring = normalize(vP.xz + 1e-4); float f = smoothstep(.34, .72, fbm(vec3(ring * 4.6, vP.y * 1.5 - uTime * 3.6 * uDir)));
-        float e = pow(r, 1.25) * smoothstep(1., .45, r) * (.1 + f * 1.7); float tip = 1. - smoothstep(.1, .95, vP.y * uDir) * .95;
-        gl_FragColor = vec4(mix(uA, uB, pow(r, 5.) * f) * e * tip * uPower * 1.25, 1.); }`,
-  }));
-  aura.scale.set(0.62, 1.3, 0.55);
-  aura.frustumCulled = false;
-  root.add(aura);
+  // locks: energised strands that grow out of the same curls, so each form reshapes the hairstyle instead of replacing it.
+  // The mane locks stay hidden except for Super Saiyan 3.
+  const lockU = { uLen: { value: 0 }, uUp: { value: 0.3 }, uThick: { value: 1 }, uMane: { value: 0 }, uDrift: { value: 0 } };
+  const locks = add(head, lockGeometry(), toon(c.hair.base, {}, 'lock'));
+  locks.castShadow = false;
+  locks.frustumCulled = false;
+  locks.visible = false;
+  let hairFx = formFx('base').hair, preview = 0;
+  const hairBase = { color: new T.Color(), glow: new T.Color(), ahead: new T.Color('#fff') };
 
-  // SSJ2 lightning arcs
-  const BOLTS = 7, SEG = 6;
-  const boltPos = new Float32Array(BOLTS * SEG * 2 * 3);
-  const boltGeo = new T.BufferGeometry();
-  boltGeo.setAttribute('position', new T.BufferAttribute(boltPos, 3).setUsage(T.DynamicDrawUsage));
-  const bolts = new T.LineSegments(boltGeo, new T.LineBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }));
-  bolts.frustumCulled = false;
-  bolts.visible = false;
-  root.add(bolts);
-  let boltClock = 0;
-  function strike() {
-    let o = 0;
-    for (let b = 0; b < BOLTS; b++) {
-      const a = Math.random() * 6.28, y = Math.random() * 1.7 - 0.9;
-      let x0 = Math.cos(a) * 0.4, y0 = y, z0 = Math.sin(a) * 0.35;
-      const hide = Math.random() < 0.45;
-      for (let s = 0; s < SEG; s++) {
-        const x1 = x0 + (Math.random() - 0.5) * 0.24, y1 = y0 + (Math.random() - 0.35) * 0.24, z1 = z0 + (Math.random() - 0.5) * 0.24;
-        boltPos.set(hide ? [0, 0, 0, 0, 0, 0] : [x0, y0, z0, x1, y1, z1], o);
-        o += 6; x0 = x1; y0 = y1; z0 = z1;
-      }
-    }
-    boltGeo.attributes.position.needsUpdate = true;
-  }
+  const aura = createAura();
+  root.add(aura.group);
 
   const cur = JSON.parse(JSON.stringify(POSES.hover));
-  let auraPower = 0.05, burst = 0;
-  const auraScale = { v: 0.6 };
+  let burst = 0;
+
+  function lockGeometry() {
+    const RINGS = 6, SIDES = 6, pos = [], rootAt = [], outward = [], lk = [], mane = [], idx = [];
+    const strand = (x, y, z, isMane) => {
+      const start = lk.length / 4, r = rnd(), at = [x * 0.112, y * 0.135 + 0.008, z * 0.122 - 0.006];
+      for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
+        const a = (j / SIDES) * Math.PI * 2;
+        pos.push(...at); rootAt.push(...at); outward.push(x, y, z); lk.push(Math.cos(a), Math.sin(a), i / RINGS, r); mane.push(isMane ? 1 : 0);
+        if (i < RINGS) { const p = start + i * SIDES + j, q = start + i * SIDES + ((j + 1) % SIDES); idx.push(p, q, p + SIDES, q, q + SIDES, p + SIDES); }
+      }
+    };
+    for (let i = 0; i < 52; i++) {
+      const y = 0.99 - (i / 51) * 1.3, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * golden + 0.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (y < (z > 0.35 ? 0.55 : z > -0.1 ? 0.2 : -0.3)) continue;
+      strand(x, y, z, false);
+    }
+    for (let i = 0; i < 54; i++) { const a = Math.PI * (1.02 + 0.96 * rnd()), y = 0.55 - rnd() * 1.0, r = Math.sqrt(1 - y * y); strand(Math.cos(a) * r, y, Math.sin(a) * r, true); }
+    const g = new T.BufferGeometry(), attr = (name, data, n) => g.setAttribute(name, new T.BufferAttribute(new Float32Array(data), n));
+    attr('position', pos, 3); attr('normal', outward, 3); attr('curl', rootAt, 3); attr('outward', outward, 3); attr('lk', lk, 4); attr('mane', mane, 1);
+    g.setIndex(idx);
+    return g;
+  }
 
   return {
-    root,
+    root, aura,
     burst() { burst = 1; },
+    // Show a form's colours arriving before the change, `k` 0..1.
+    ahead(profile) { hairBase.ahead.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35); aura.tint(profile.aura.color, profile.aura.color2); },
     // Colours follow the same form profiles as the SVG avatar.
-    applyForm(profile) {
-      mat.hair.color.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35);
-      mat.hair.emissive.set(profile.hair.base).multiplyScalar(profile.aura.opacity > 0.2 ? 0.45 : 0.05);
+    applyForm(profile, id) {
+      hairBase.color.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35);
+      hairBase.glow.set(profile.hair.base).multiplyScalar(profile.aura.opacity > 0.2 ? 0.2 : 0.05);
+      const fx = formFx(id);
+      hairFx = fx.hair;
+      aura.applyForm(profile, fx);
       mat.brow.color.set(profile.hair.shadow);
       mat.iris.color.set(profile.eye);
-      auraU.uA.value.set(profile.aura.color);
-      auraU.uB.value.set(profile.aura.color2);
       rim.value.set(profile.aura.color);
     },
     // weights: { hover, fly, boost, brake, charge }, avatar: smoothed values from the existing avatar system
@@ -239,18 +255,20 @@ export function createSaiyan(config) {
       hairU.uLift.value = s.hairLift;
       hairU.uFlow.value = s.hairFlow;
 
-      burst = Math.max(0, burst - dt * 1.6);
-      const want = s.auraOpacity * (0.75 + s.speed * 0.5) + s.speed * 0.28 + s.charge * 0.7 + burst * 0.9;
-      auraPower = damp(auraPower, want, dt, 0.12);
-      auraScale.v = damp(auraScale.v, 0.62 + s.auraScale * 0.34 + s.charge * 0.25 + burst * 0.5, dt, 0.1);
-      auraU.uTime.value = time;
-      auraU.uPower.value = auraPower;
-      auraU.uDir.value = damp(auraU.uDir.value, s.speed > 0.25 ? -1 : 1, dt, 0.12);
-      aura.scale.set(0.6 * auraScale.v, 1.24 * (0.8 + auraScale.v * 0.2), 0.52 * auraScale.v);
-      rimAmt.value = 0.3 + Math.min(1, auraPower) * 0.6;
+      // form hair: strands ease in and out, and flash the coming colour during the build-up
+      const H = hairFx, k = lockU;
+      for (const [u, v] of [[k.uLen, H.len], [k.uUp, H.up], [k.uThick, H.thick], [k.uMane, H.mane * 0.92], [k.uDrift, H.drift]]) u.value = damp(u.value, v, dt, 0.16);
+      locks.visible = k.uLen.value > 0.004 || k.uMane.value > 0.01;
+      brows.forEach(({ b }) => { b.visible = H.brow > 0.5; });
+      preview = damp(preview, s.preview || 0, dt, 0.05);
+      for (const m of [mat.hair, locks.material]) { m.color.copy(hairBase.color).lerp(hairBase.ahead, preview); m.emissive.copy(hairBase.glow).lerp(hairBase.ahead, preview * 0.7); }
 
-      bolts.visible = s.lightning && !s.still;
-      if (bolts.visible && (boltClock -= dt) <= 0) { boltClock = 0.05 + Math.random() * 0.09; strike(); }
+      const shake = s.still ? 0 : (s.tremble || 0) * 0.016;
+      body.position.x = Math.sin(time * 71) * shake; body.position.y += Math.sin(time * 83 + 1) * shake;
+
+      burst = Math.max(0, burst - dt * 1.1);
+      const power = aura.update(dt, time, { speed: s.speed, charge: s.charge, burst, gather: s.gather || 0, arcs: s.arcs || 0, shape: s.shape, still: s.still, density: s.density == null ? 1 : s.density, gentle: s.gentle || s.still, px: s.px || 700 });
+      rimAmt.value = 0.3 + Math.min(1.2, power) * 0.6;
     },
   };
 }

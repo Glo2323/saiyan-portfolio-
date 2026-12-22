@@ -41,16 +41,18 @@ export function makeAtmosphere(scene, th, quality) {
   scene.add(sun, sun.target);
 
   // sky dome
-  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 }, uDip: { value: 0 } };
+  const skyU = { uTop: { value: vec(th.top) }, uHor: { value: vec(th.horizon) }, uFog: { value: vec(th.fog) }, uSun: { value: sunDir }, uTime: { value: 0 }, uDip: { value: 0 },
+    uPush: { value: 0 }, uPushK: { value: 0 }, uFlareC: { value: new T.Vector3() }, uFlare: { value: 0 }, uDark: { value: 0 } }; // driven by transformations: clouds part overhead, the sky answers
+  scene.userData.sky = skyU;
   const sky = new T.Mesh(new T.SphereGeometry(700, 40, 24), new T.ShaderMaterial({
     uniforms: skyU, side: T.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `#define OCTAVES 4
-      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip; ${NOISE}
+      varying vec3 vD; uniform vec3 uTop, uHor, uFog, uSun; uniform float uTime, uDip, uPush, uPushK, uFlare, uDark; uniform vec3 uFlareC; ${NOISE}
       void main(){ vec3 d = normalize(vD); d.y = (d.y + uDip) / (1. + uDip); float h = max(d.y, 0.); vec3 c = mix(uHor, uTop, pow(h, .55)); c = mix(uFog, c, smoothstep(-.02, .16, d.y));
-        vec2 p = d.xz / (d.y + .16); float n = fbm(vec3(p * 1.4 + uTime * .006, 2.)); float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y);
+        vec2 p = d.xz / (d.y + .16); float far = length(p) + .001, gap = far - uPush; p -= p / far * uPushK * exp(-gap * gap * 1.4) * .7; float n = fbm(vec3(p * 1.4 + uTime * .006, 2.)); float cl = smoothstep(.48, .78, n) * smoothstep(.03, .3, d.y); float rim = uPushK * exp(-gap * gap * 3.) * smoothstep(.02, .3, d.y); cl = mix(cl, 1., rim * .45) * (1. - uPushK * smoothstep(.3, -.5, gap) * .9);
         c = mix(c, mix(uHor, vec3(1.), .55), cl * .5); float s = max(dot(d, uSun), 0.); c += vec3(1.,.9,.7) * (pow(s, 420.) * 1.4 + pow(s, 9.) * .16);
-        c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * ${(th.starScale || 190).toFixed(1)}))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; gl_FragColor = vec4(c, 1.); }`,
+        c += vec3(.8,.9,1.) * step(.9975, hash13(floor(d * ${(th.starScale || 190).toFixed(1)}))) * smoothstep(.45, .1, dot(uTop, vec3(.6))) * h; c = c * (1. - uDark * .8) + uFlareC * (uFlare * (.16 + .5 * exp(-far * .9) + cl * .5) + rim * .28); gl_FragColor = vec4(c, 1.); }`,
   }));
   sky.renderOrder = -5;
   scene.add(sky);
@@ -278,7 +280,7 @@ const BUILD = {
     const spots = [];
     scatter(trunks, lambert('#6e4a32'), 70, 48, 92, (o, i) => { place(0, 0.7, 0.8)(o, i); spots.push(o.clone()); if (o.scale.x > 0.1) solid(o.position.x, o.position.z, 0.9, o.position.y + 10 * o.scale.x); });
     let k = 0;
-    scatter(crown, lambert('#3fae6b'), 70, 48, 92, (o) => { const s = spots[k++]; o.position.copy(s.position); o.rotation.copy(s.rotation); o.scale.copy(s.scale); });
+    scatter(crown, lambert('#3fae6b', { userData: { surge: 'leaf' } }), 70, 48, 92, (o) => { const s = spots[k++]; o.position.copy(s.position); o.rotation.copy(s.rotation); o.scale.copy(s.scale); });
     const dome = put(new T.SphereGeometry(13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshLambertMaterial({ color: '#c9fbff', transparent: true, opacity: 0.34, side: T.DoubleSide }), 0, heightAt(0, 0), 0);
     dome.castShadow = false;
     put(new T.CylinderGeometry(14, 14.6, 1.4, 40), lambert('#e8eef2'), 0, heightAt(0, 0) + 0.5, 0);
@@ -332,7 +334,7 @@ const BUILD = {
     const pillars = [];
     scatter(pillar, lambert('#b39b6d'), 46, 92, 195, (o, i, mesh, x, z) => { const h = 24 + rand() * 58, r = 5 + rand() * 7; o.scale.set(r, h, r); o.position.y -= 4; solid(x, z, r * 0.95, o.position.y + h); pillars.push([o.position.x, o.position.y + h, o.position.z, r]); });
     let k = 0;
-    scatter(new T.IcosahedronGeometry(1, 1), lambert('#4f9a45'), 46, 92, 195, (o) => { const p = pillars[k++]; o.position.set(p[0], p[1], p[2]); o.scale.set(p[3] * 1.05, 3.2, p[3] * 1.05); });
+    scatter(new T.IcosahedronGeometry(1, 1), lambert('#4f9a45', { userData: { surge: 'leaf' } }), 46, 92, 195, (o) => { const p = pillars[k++]; o.position.set(p[0], p[1], p[2]); o.scale.set(p[3] * 1.05, 3.2, p[3] * 1.05); });
     for (let i = 0; i < 9; i++) {
       const a = -0.6 + i * 0.52, r = 66 + Math.sin(i * 1.7) * 10;
       const ring = new T.Mesh(new T.TorusGeometry(7, 0.42, 8, 48), glowMat(i % 2 ? '#ffe27a' : th.accent));

@@ -283,7 +283,7 @@ export function createInnovationPrime(id, stations, index, quality, planetUnifor
   const local = []; // colliders near the character, in the character's flat frame
   const api = {
     id, theme: th, scene, boards, colliders: local, name: th.arrive, ceiling: CEILING, entryHeight: ENTRY,
-    floorAt: () => 0,
+    floorAt: () => 0, radius: R,
     normal: (out) => out.copy(up).applyQuaternion(qi.copy(world.quaternion).invert()),
 
     // Turn the planet so the visitor comes in over `normal`, still heading along `forward` (both in planet space).

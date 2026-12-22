@@ -39,6 +39,24 @@ body.space-loading .world, body.space-loading .transform-panel, body.space-loadi
 .target-pointer.on { opacity: 0.95; }
 .target-pointer::before { content: ""; position: absolute; inset: 0; background: var(--accent-2); clip-path: polygon(30% 10%, 100% 50%, 30% 90%, 48% 50%); }
 
+/* transformations: caption, and room for the shot while one is running */
+.power-caption { position: absolute; left: var(--mid); top: 5%; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; padding: 8px 18px; border: 0; background: none; color: #fff; font: inherit; opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s; cursor: pointer; text-shadow: 0 1px 4px #000, 0 0 16px rgba(0, 0, 0, 0.9); }
+.power-caption.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.power-caption:disabled { cursor: default; pointer-events: none; }
+.power-caption strong { font-family: "Orbitron", "Inter", sans-serif; font-size: 22px; letter-spacing: 0.06em; white-space: nowrap; }
+.power-caption small { font-size: 12px; color: #dcecff; }
+.flight-center, .planet-tags { transition: left 0.3s ease, opacity 0.35s ease; }
+.powering .flight-center, .powering .planet-tags { opacity: 0; }
+.powering .flight-center * { pointer-events: none; }
+body.space-3d .transform-panel { max-height: calc(100% - 28px); overflow-y: auto; }
+.fx-settings { padding: 0 10px 10px; font-size: 12px; }
+.transform-panel.collapsed .fx-settings { display: none; }
+.fx-settings summary { padding: 8px 4px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.fx-settings label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; padding: 0 4px; }
+.fx-settings input[type="range"] { width: 96px; accent-color: var(--accent); }
+.fx-settings input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); }
+.fx-settings select { background: #0b1730; color: #e6f4ff; border: 1px solid rgba(140, 190, 255, 0.3); border-radius: 7px; padding: 3px 6px; font: inherit; }
+
 /* flight HUD */
 .space-3d .flight-ui { display: block; position: absolute; inset: 0; z-index: 24; pointer-events: none; --mid: calc(50% + var(--focus-x, 0px)); }
 .flight-ui kbd, .welcome-steps kbd { display: inline-block; min-width: 20px; padding: 2px 5px; border-radius: 5px; border: 1px solid rgba(160, 205, 255, 0.4); background: rgba(127, 211, 255, 0.12); color: #e6f4ff; font: 600 11px/1.2 "Inter", sans-serif; text-align: center; }

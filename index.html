@@ -468,6 +468,7 @@
             <div><dt><kbd>E</kbd></dt><dd>Enter planet, read display</dd></div>
             <div><dt><kbd>X</kbd></dt><dd>Return to space</dd></div>
             <div><dt><kbd>M</kbd></dt><dd>Galaxy Overview</dd></div>
+            <div><dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Transform, Esc cancels</dd></div>
           </dl>
           <dl class="help-touch">
             <div><dt>Left stick</dt><dd>Push up to fly, sideways to turn, down to brake</dd></div>
@@ -477,6 +478,7 @@
           </dl>
           <p>Prefer not to fly? Pick any destination in the Scouter and autopilot takes you there.</p>
         </section>
+        <button type="button" class="power-caption" id="powerCaption" aria-live="polite" disabled><strong></strong><small></small></button>
         <div class="flight-touch" aria-hidden="true">
           <div class="flight-stick" id="flightStick"><span></span></div>
           <div class="flight-buttons">
@@ -493,6 +495,15 @@
           <button class="transform-toggle" id="transformToggle" type="button" aria-expanded="true" aria-controls="transformBody" aria-label="Collapse transformations panel">▾</button>
         </div>
         <div class="transform-body" id="transformBody" role="group" aria-label="Transformation forms"></div>
+        <details class="fx-settings" id="fxSettings" hidden>
+          <summary>Effects &amp; sound</summary>
+          <label><span>Cinematic camera</span><input type="checkbox" data-fx="cinema"></label>
+          <label><span>Camera shake</span><select data-fx="shake"><option value="1">Full</option><option value="0.4">Low</option><option value="0">Off</option></select></label>
+          <label><span>Bright flashes</span><input type="checkbox" data-fx="flash"></label>
+          <label><span>Sound</span><input type="checkbox" data-fx="sound"></label>
+          <label><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-fx="volume"></label>
+          <label><span>Effect quality</span><select data-fx="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+        </details>
       </section>
     </main>
   </div>
@@ -589,6 +600,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=23.0"></script>
+  <script src="app.js?v=24.0"></script>
 </body>
 </html>

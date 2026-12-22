@@ -53,6 +53,15 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
   | `blue` | Super Saiyan Blue |
   | `ui` | Ultra Instinct |
 
+### Transformations (3D view)
+- Pick a form from the panel or press **1** to **7**. The sequence runs build-up, surge, change, reveal, then hands control back; **Esc** cancels before the change.
+- Each form has its own hair shape, stance, flame aura, camera move, shockwaves and sound (`space/forms.js`, `space/audio.js`).
+- Near the ground: dust, floating rocks, glowing cracks, and an energy wave that lights buildings, flickers streetlights, pulses railway lights, rattles loose props and parts the clouds. In open space: spherical shockwaves, energy streams, and a ripple along a nearby planet's atmosphere.
+- On autopilot, during planet entry and in the Galaxy Overview the form changes without taking over the camera.
+- **Effects & sound** in the panel sets cinematic camera, shake, flashes, sound, volume and quality. `prefers-reduced-motion` starts with camera, shake and flashes off.
+- All sound is synthesised in the browser; no audio files are used.
+- To make something in a new scene react in a special way, tag its material: `material.userData.surge = 'lamp' | 'rail' | 'loose' | 'machine' | 'leaf'`. Everything else catches the light automatically.
+
 ### Polish
 - Form-reactive aura, rim light, speed glow, landing impact, and energy particle effects.
 - Responsive layout; the Scouter, info panel, and transform panel adapt to mobile.
@@ -101,7 +110,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 | --- | --- |
 | Travel to a planet | Click a planet, or a destination in the Scouter |
 | Open the Scouter | `Scouter` button (header) |
-| Transform | Bottom-right **Saiyan Transformations** panel |
+| Transform | **Saiyan Transformations** panel, or keys `1` to `7` (`Esc` cancels) |
 | Close panels / guide | `Esc` |
 
 ---
@@ -136,6 +145,11 @@ saiyan-portfolio/
 │   ├── flight.js           # Flight model and chase camera
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
+│   ├── forms.js            # How each form powers up: timing, pose, hair, aura, camera
+│   ├── powerup.js          # Transformation director: timeline, camera, world and screen effects
+│   ├── aura.js             # Flame aura, motes, electrical arcs
+│   ├── surge.js            # Makes any scene react to a transformation
+│   ├── audio.js            # Synthesised transformation sound
 │   ├── interiors.js        # Planet interior environments and stations
 │   ├── innovation-prime.js # Innovation Prime: the round world, from space and up close
 │   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs

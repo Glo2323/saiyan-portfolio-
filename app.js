@@ -876,7 +876,7 @@
     if (aura.glow) root.style.setProperty('--form-glow', aura.glow);
     if (aura.scale != null) root.style.setProperty('--aura-scale', String(aura.scale));
     if (aura.opacity != null) root.style.setProperty('--aura-opacity', String(aura.opacity));
-    if (space) space.applyForm(p);
+    if (space) space.applyForm(p, formId);
   }
 
   function setActiveForm(formId, opts = {}) {
@@ -899,8 +899,13 @@
   }
 
   function startTransformationSequence(formId) {
-    if (space) space.burst(formPalette(formId));
     const to = getForm(formId).id;
+    if (space) {
+      // 3D view: the director in space/powerup.js runs the timeline and reports back through spaceEvents.power
+      if (state.transformSeq && state.transformSeq.to === to) return;
+      space.transform(to, getFormProfile(to));
+      return;
+    }
     if (state.transformSeq && state.transformSeq.to === to) return;
     const from = state.selectedFormId;
     state.transformSeq = {
@@ -918,7 +923,7 @@
 
   function updateTransformationSequence(now) {
     const seq = state.transformSeq;
-    if (!seq) return;
+    if (!seq || seq.directed) return;
     const t = clamp((now - seq.start) / seq.dur, 0, 1);
     // 1. aura expands / 2. energy gathers / 3. hair rises -> driven by avatar targets using seq progress
     // 4. hair color updates
@@ -948,7 +953,7 @@
     if (to === state.selectedFormId && !state.transformSeq) {
       // small feedback re-transform
       triggerEnergyBurst();
-      if (space) space.burst(formPalette(to));
+      if (space) { space.burst(formPalette(to)); space.power.pulse(getFormProfile(to)); return; }
       spawnBurst(state.char.x, state.char.y, to, 18);
       return;
     }
@@ -1669,7 +1674,7 @@
     const tr = state.travel;
     const traveling = !!(state.traveling && tr);
     const inSeq = !!state.transformSeq;
-    const seqP = inSeq ? clamp((now - state.transformSeq.start) / state.transformSeq.dur, 0, 1) : 0;
+    const seqP = inSeq ? state.transformSeq.directed ? space.power.progress : clamp((now - state.transformSeq.start) / state.transformSeq.dur, 0, 1) : 0;
 
     // Expression system (subtle): neutral idle, focused travel, intense transform, confident arrival
     let expression = 'neutral';
@@ -3176,6 +3181,64 @@
 
   // ---- 3D space view ----------------------------------------------------------------------
   // app.js keeps owning content, forms, panels and the scouter; the engine reports where the explorer is.
+  const ELECTRIC_FORMS = { ssj2: 0.75, ssj3: 0.22 };
+  // Effects and sound choices, remembered between visits. "Reduce motion" starts with the calm version.
+  const FX_KEY = 'saiyan-fx-v1';
+  const fxSettings = (() => {
+    const calm = prefersReducedMotion();
+    const base = { cinema: !calm, shake: calm ? 0 : 1, flash: !calm, sound: true, volume: 0.7, quality: 'auto' };
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(FX_KEY) || '{}');
+      for (const k in base) if (typeof saved[k] === typeof base[k]) base[k] = saved[k];
+    } catch (err) {}
+    base.shake = clamp(base.shake, 0, 1); base.volume = clamp(base.volume, 0, 1);
+    if (!['auto', 'high', 'low'].includes(base.quality)) base.quality = 'auto';
+    return base;
+  })();
+  function changeFx(key, value) {
+    fxSettings[key] = value;
+    try { window.localStorage.setItem(FX_KEY, JSON.stringify(fxSettings)); } catch (err) {}
+    if (key === 'quality') space.power.unstrain();
+    if (key === 'sound' || key === 'volume') space.audio.refresh();
+  }
+  function initFxSettings() {
+    const box = document.getElementById('fxSettings');
+    box.hidden = false;
+    box.querySelectorAll('[data-fx]').forEach((el) => {
+      const key = el.dataset.fx;
+      if (el.type === 'checkbox') el.checked = fxSettings[key]; else el.value = String(fxSettings[key]);
+      el.addEventListener(el.type === 'range' ? 'input' : 'change', () => changeFx(key, el.type === 'checkbox' ? el.checked : key === 'quality' ? el.value : Number(el.value)));
+    });
+  }
+
+  const powerCaption = document.getElementById('powerCaption');
+  const showCaption = (title, sub, live) => {
+    powerCaption.querySelector('strong').textContent = title;
+    powerCaption.querySelector('small').textContent = sub;
+    powerCaption.disabled = !live;
+    powerCaption.classList.add('on');
+  };
+  // Steps of a transformation, reported by the 3D director.
+  function onPower(step, id) {
+    const name = getForm(id).name;
+    if (step === 'start') {
+      state.transformSeq = { from: state.selectedFormId, to: id, directed: true };
+      document.body.classList.toggle('powering', space.power.locked);
+      if (space.power.locked && window.innerWidth <= 980) toggleTransformPanel(true); // small screens: clear the shot
+      if (id !== 'base') { setMissionStatus('Power Level Rising', 'travel'); showCaption(name, 'Tap or press Esc to cancel', true); }
+    } else if (step === 'change') {
+      setActiveForm(id); // hair, aura colours, header badge and scouter all switch on the blast
+      if (id !== 'base') { showCaption(name, 'Transformation complete', false); setMissionStatus(`${name} Active`, 'arriving'); }
+    } else if (step === 'control' || step === 'done' || step === 'cancel') {
+      if (step !== 'control') state.transformSeq = null;
+      if (step === 'cancel') applyFormVisualProfile(state.selectedFormId);
+      document.body.classList.remove('powering');
+      powerCaption.classList.remove('on');
+      powerCaption.disabled = true;
+      if (step !== 'control' && !state.traveling) setMissionStatus(space.insideId ? `Exploring ${getLocation(space.insideId).destLabel}` : 'Exploring Galaxy', 'normal');
+    }
+  }
+
   let spaceAvatarClock = 0;
   let spaceUiClock = 0;
   let openOnArrival = null;
@@ -3203,12 +3266,10 @@
 
     const av = state.avatar;
     const profile = getFormProfile(state.selectedFormId);
-    const seq = state.transformSeq;
     space.update(realDt, spaceControls.read(), {
       hairLift: av.lift, hairFlow: Math.max(av.flow, space.flight.speedN * 0.5 + space.flight.boostN * 0.6),
       auraOpacity: profile.aura.opacity, auraScale: profile.aura.scale,
-      transform: seq ? Math.sin(clamp((now - seq.start) / seq.dur, 0, 1) * Math.PI) : 0,
-      lightning: state.selectedFormId === 'ssj2',
+      arcs: ELECTRIC_FORMS[state.selectedFormId] || 0,
     });
     spaceHud.update(dt, { panelOpen: infoPanel.classList.contains('open') });
 
@@ -3265,6 +3326,7 @@
   }
 
   const spaceEvents = {
+    power: onPower,
     autopilot(phase, id) {
       const label = getLocation(id).destLabel;
       if (phase === 'charge') triggerEnergyBurst();
@@ -3317,7 +3379,7 @@
     const { createSpace, createControls, createHud } = await import('./space/index.js');
     if (document.fonts) await Promise.race([Promise.all(['700 40px Orbitron', '500 34px Inter'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(done => window.setTimeout(done, 1500))]);
     document.body.classList.add('space-3d'); // shows the canvas, so it has a size
-    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents });
+    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents, settings: fxSettings });
     const layer = document.getElementById('planetTags');
     spaceHud = createHud({
       engine, locations, layer,
@@ -3349,7 +3411,9 @@
     state.targetLocationId = null;
     state.visited.clear();
     space.start('about');
-    space.applyForm(getFormProfile(state.selectedFormId));
+    space.applyForm(getFormProfile(state.selectedFormId), state.selectedFormId);
+    initFxSettings();
+    powerCaption.addEventListener('click', () => { powerCaption.blur(); space.power.cancel(); });
     toggleTransformPanel(true); // keep the flight view clear; expands on demand
     if (window.matchMedia('(pointer: coarse)').matches) document.getElementById('galaxyHint').textContent = 'Drag to pan · Pinch to zoom · Tap a planet to fly there';
     window.addEventListener('resize', () => { space.resize(); updateSpaceFocus(); });
@@ -3420,9 +3484,15 @@
     }
     if (e.key === 'Escape') {
       if (space && spaceHud.helpOpen) { spaceHud.toggleHelp(false); return; }
+      if (space && space.power.stage !== 'idle' && !space.power.changed) { space.power.cancel(); return; }
       if (space && space.state.auto) { space.cancelAuto(); return; }
       if (state.mode === 'galaxy') { exitGalaxyMode(null, false); return; }
       closePanelImmediate(); toggleMenu(false);
+      return;
+    }
+    // 1 to 7 pick a form, in the order of the transformations panel
+    if (space && /^[1-7]$/.test(e.key) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)))) {
+      setForm(formOrder[Number(e.key) - 1]);
       return;
     }
     if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) {

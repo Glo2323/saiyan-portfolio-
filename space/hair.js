@@ -282,7 +282,7 @@ export function createHair({ skin, detail = 1 }) {
       last.copy(rel);
 
       // where each point wants to be this frame: shape + travelling wave + the aura's bounce
-      const active = growing || aim.shape === 'mane' ? count : main, bang = coming ? 2 : form.bang, power = 1 + charge * 1.4;
+      const active = growing || aim.shape === 'mane' ? count : main, bang = coming ? 2 : form.bang, power = 1 + charge * 0.7;
       growing = aim.shape === 'mane' || now.len > 1.9;
       for (let t = 0; t < active; t++) {
         const tw = list[t], front = tw.row === 0 && tw.box === 0 && (tw.side > 0 ? bang > 0 : bang > 1);

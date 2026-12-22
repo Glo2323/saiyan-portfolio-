@@ -59,7 +59,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - Near the ground: dust, floating rocks, glowing cracks, and an energy wave that lights buildings, flickers streetlights, pulses railway lights, rattles loose props and parts the clouds. In open space: spherical shockwaves, energy streams, and a ripple along a nearby planet's atmosphere.
 - On autopilot, during planet entry and in the Galaxy Overview the form changes without taking over the camera.
 - **Effects & sound** in the panel sets cinematic camera, shake, flashes, sound, volume and quality. `prefers-reduced-motion` starts with camera, shake and flashes off.
-- Sound is synthesised in the browser. `RECORDED` in `space/audio.js` can name a recording for a form, kept in `assets/audio/`. It plays in place of the synthesised burst, lined up so its hit lands on the change, and the synthesised burst plays whenever the file is missing.
+- Sound is synthesised in the browser. `RECORDED` in `space/audio.js` can name a recording for a form, kept in `assets/audio/`. It plays in place of the synthesised burst, lined up so its hit lands on the change, and the synthesised burst plays whenever the file is missing. To put a form back on the synthesised sound, remove it from `RECORDED`; to change a recording, replace its file and set `hit` to the second where its burst starts.
 - To make something in a new scene react in a special way, tag its material: `material.userData.surge = 'lamp' | 'rail' | 'loose' | 'machine' | 'leaf'`. Everything else catches the light automatically.
 
 ### Polish
@@ -165,6 +165,7 @@ saiyan-portfolio/
 │   ├── three.min.js        # Three.js (vendored)
 │   └── three.LICENSE.txt
 ├── assets/
+│   ├── audio/              # Recordings for the transformations
 │   ├── Messie_Rutayomba_Resume.html
 │   └── Messie_Rutayomba_Resume.docx
 └── README.md

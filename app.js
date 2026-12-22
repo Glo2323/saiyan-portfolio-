@@ -2231,7 +2231,61 @@
     infoPanel.classList.add('open');
     infoPanel.setAttribute('aria-hidden', 'false');
     infoPanel.scrollTop = 0;
+    if (space && space.insideId === location.id) addFlyButtons(location);
     if (station != null) focusPanelStation(location, station);
+  }
+
+  // On a planet, every section of its menu is also a place: picking one flies the explorer over to it.
+  function addFlyButtons(location) {
+    const names = getStations(location.id).map((st) => st.title);
+    panelBody.querySelectorAll(STATION_SELECTORS[location.id]).forEach((el, i) => {
+      // a heading and the text under it make one card
+      let card = el;
+      if (el.matches('.profile-lead, .profile-mission-label')) {
+        card = document.createElement('div');
+        el.before(card);
+        const last = el.matches('.profile-lead') ? panelBody.querySelector('.profile-mission-label') : el.nextElementSibling.nextElementSibling;
+        while (card.nextSibling && card.nextSibling !== last) card.appendChild(card.nextSibling);
+      }
+      card.classList.add('fly-card');
+      card.dataset.station = i;
+      const fly = document.createElement('button');
+      fly.type = 'button';
+      fly.className = 'fly-btn';
+      fly.innerHTML = '<span aria-hidden="true">➤</span> Fly here';
+      fly.setAttribute('aria-label', `Fly to ${names[i]}`);
+      const head = card.querySelector('.facility-head');
+      if (head) head.after(fly); else card.prepend(fly);
+    });
+    // every place at a glance, above the sections themselves
+    const bar = document.createElement('nav');
+    bar.className = 'fly-places';
+    bar.setAttribute('aria-label', `Places on ${location.title}`);
+    bar.innerHTML = '<p>Fly to</p>';
+    names.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.fly = i;
+      b.textContent = name;
+      bar.appendChild(b);
+    });
+    panelBody.prepend(bar);
+    markFlight();
+  }
+  // Show which place the explorer is flying to.
+  function markFlight() {
+    const to = space && space.state.tour ? String(space.state.tour.index) : null;
+    panelBody.querySelectorAll('.fly-card').forEach((c) => {
+      const on = c.dataset.station === to;
+      c.classList.toggle('flying', on);
+      c.querySelector('.fly-btn').lastChild.textContent = on ? ' On the way' : ' Fly here';
+    });
+    panelBody.querySelectorAll('[data-fly]').forEach((b) => b.classList.toggle('flying', b.dataset.fly === to));
+  }
+  function flyToStation(index) {
+    if (!space || state.mode !== 'explore' || !space.flyTo(index)) return;
+    // small screens: the menu covers the view, so it steps aside and comes back on arrival
+    if (window.innerWidth <= 980) closePanelImmediate();
   }
 
   // Sections of each planet's existing content that become holo-boards inside the planet.
@@ -2282,11 +2336,12 @@
     });
   }
 
+  let unfolding = false; // the menu opens a card by itself: not a wish to fly there
   function focusPanelStation(location, station) {
     const el = panelBody.querySelectorAll(STATION_SELECTORS[location.id])[station];
     if (!el) return;
     const head = el.querySelector('.facility-head:not(.static)');
-    if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+    if (head && head.getAttribute('aria-expanded') !== 'true') { unfolding = true; head.click(); unfolding = false; }
     const top = el.getBoundingClientRect().top - infoPanel.getBoundingClientRect().top + infoPanel.scrollTop;
     infoPanel.scrollTop = Math.max(0, top - 56);
     el.classList.add('station-flash');
@@ -3245,7 +3300,6 @@
 
   let spaceAvatarClock = 0;
   let spaceUiClock = 0;
-  let openOnArrival = null;
 
   function tickSpace(now, dt, realDt) {
     const S = space.state;
@@ -3312,7 +3366,6 @@
     if (space.insideId === location.id) { if (!space.busy) openPanel(location); return; }
     if (space.state.auto && space.state.auto.id === location.id) return;
     if (space.travelTo(location.id)) {
-      openOnArrival = location.id; // chosen from the scouter: show its content on arrival, as before
       closePanelImmediate();
       setMissionStatus(`Target Locked · ${location.destLabel}`, 'locked');
     }
@@ -3336,7 +3389,15 @@
       if (phase === 'charge') triggerEnergyBurst();
       else if (phase === 'cruise') setMissionStatus('Hyperdrive Engaged', 'travel');
       else if (phase === 'approach') setMissionStatus(`Arriving · ${label}`, 'arriving');
-      else { openOnArrival = null; setMissionStatus('Exploring Galaxy', 'normal'); }
+      else setMissionStatus('Exploring Galaxy', 'normal');
+    },
+    // flights between the places of one planet
+    tour(phase, id, index) {
+      const place = space.state.interior.boards.find((b) => b.index === index).station.title;
+      if (phase === 'start') setMissionStatus(`Flying to ${place}`, 'travel');
+      else setMissionStatus(phase === 'arrive' ? `Arrived · ${place}` : `Exploring ${getLocation(id).destLabel}`, phase === 'arrive' ? 'arriving' : 'normal');
+      markFlight();
+      if (phase === 'arrive' && !infoPanel.classList.contains('open')) openPanel(getLocation(id), index);
     },
     entering(id) {
       state.targetLocationId = id;
@@ -3351,9 +3412,8 @@
       state.arrivalPoseUntil = performance.now() + 1600;
       setMissionStatus(`Exploring ${loc.destLabel}`, 'normal');
       updateProgressUI();
-      const show = openOnArrival === id;
-      openOnArrival = null;
-      if (show) window.setTimeout(() => { if (space.insideId === id && !space.busy && state.mode === 'explore') openPanel(loc); }, 1500);
+      // the planet's menu always opens on arrival, however you got here
+      window.setTimeout(() => { if (space.insideId === id && !space.busy && !space.state.tour && state.mode === 'explore' && !infoPanel.classList.contains('open')) openPanel(loc); }, 1500);
     },
     leaving() { closePanelImmediate(); },
     left() {
@@ -3429,8 +3489,19 @@
   }
 
   // events
-  // Innovation Prime: facility selection / expand inside project archive
   if (panelBody) {
+    // click anywhere on a place in the menu to fly there; links still open, and selecting text is not a click
+    panelBody.addEventListener('click', (e) => {
+      if (unfolding) return;
+      const place = e.target.closest('[data-fly]');
+      if (place) { focusPanelStation(getLocation(space.insideId), Number(place.dataset.fly)); flyToStation(Number(place.dataset.fly)); return; }
+      const card = e.target.closest('.fly-card');
+      if (!card || e.target.closest('a, .facility-body') || String(window.getSelection())) return;
+      const open = card.querySelector('.facility-head');
+      if (open && open.getAttribute('aria-expanded') === 'true' && e.target.closest('.facility-head')) return; // this click folds the card away
+      flyToStation(Number(card.dataset.station));
+    });
+    // Innovation Prime: facility selection / expand inside project archive
     panelBody.addEventListener('click', (e) => {
       const head = e.target.closest('.facility-head:not(.static)');
       if (!head || !panelBody.contains(head)) return;
@@ -3490,6 +3561,7 @@
       if (space && spaceHud.helpOpen) { spaceHud.toggleHelp(false); return; }
       if (space && space.power.stage !== 'idle' && !space.power.changed) { space.power.cancel(); return; }
       if (space && space.state.auto) { space.cancelAuto(); return; }
+      if (space && space.state.tour) { space.cancelTour(); return; }
       if (state.mode === 'galaxy') { exitGalaxyMode(null, false); return; }
       closePanelImmediate(); toggleMenu(false);
       return;

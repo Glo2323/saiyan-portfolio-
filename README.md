@@ -2,7 +2,7 @@
 
 An interactive, Saiyan-themed developer portfolio for **Messie Rutayomba** — Software Developer focused on Java, DevOps, and problem solving.
 
-Instead of a static page, the portfolio is an explorable **3D solar system**. Each planet is a destination (About, Skills, Projects, Learning, Leadership, Career), you can fly freely between them, land on a planet and explore its interior, and a Scouter HUD tracks orbit, form, and mission status. A 2D world view remains as a fallback for browsers without WebGL.
+Instead of a static page, the portfolio is an explorable **3D solar system**. Each planet is a destination (About, Skills, Projects, Learning, Leadership, Career), you can fly freely between them, fly into a planet and explore the world inside, and a Scouter HUD tracks orbit, form, and mission status. A 2D world view remains as a fallback for browsers without WebGL.
 
 ---
 
@@ -18,12 +18,22 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 ### Free flight
 - Third-person flight with a chase camera: thrust, brake, turn, climb/descend, and boost.
 - Keyboard, mouse (drag to steer, right-drag to look), touch stick, and pinch zoom.
-- Flying near a planet shows a prompt; press **E** to enter its interior.
+- Flying near a planet shows a prompt; press **E** to enter it, or just fly in.
 
-### Planet interiors
-- One explorable interior per portfolio planet, generated from the existing portfolio content (single source of truth).
-- Holo-board stations display the same About / Skills / Projects / Learning / Leadership / Career content.
-- Fly around the interior or read the display; press **X** to return to space.
+### Planet worlds
+- All six planets are round worlds you fly into: curved horizon, clouds, sea or rivers, streets, traffic, and one landmark per section of the page. Nothing man-made shows from orbit.
+
+  | Planet | World | What moves |
+  | --- | --- | --- |
+  | Origin Prime | Turquoise islands joined by sea bridges | Boats, gliders, floating isles |
+  | Tech Nexus | Violet circuit-board city | Data highways, crystal core |
+  | Innovation Prime | Rail-linked cities | Trains, cars, ships |
+  | Training Grounds | Green valley with pagodas and an arena | River, falls, a ring course that flares as you fly through |
+  | Leadership Core | Golden capital with liquid-gold canals | Sky barges, traffic |
+  | Career Mission | Crimson canyon spaceport | Launching rockets, maglev, dishes |
+
+- The planet's menu opens whenever you enter. Pick a place under **Fly to**, or click its section, and the character flies there by itself at an easy pace (at most about a third of the speed used between planets). Steering or **Esc** hands control back.
+- Displays and landmarks are generated from the existing portfolio content (single source of truth).
 
 ### Galaxy Overview
 - Strategic map mode of the whole system with the explorer marker.
@@ -99,6 +109,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 | Look around | Right-drag |
 | Camera distance | Scroll / pinch |
 | Enter planet / read display | `E` or `Enter` |
+| Fly to a place on this planet | Click it in the planet's menu (`Esc` or steering cancels) |
 | Return to space | `X` |
 | Controls help | `H` |
 | Galaxy Overview | `M` |
@@ -151,8 +162,11 @@ saiyan-portfolio/
 │   ├── aura.js             # Flame aura, motes, electrical arcs
 │   ├── surge.js            # Makes any scene react to a transformation
 │   ├── audio.js            # Transformation sound: synthesiser and recordings
-│   ├── interiors.js        # Planet interior environments and stations
-│   ├── innovation-prime.js # Innovation Prime: the round world, natural from orbit, cities once inside
+│   ├── interiors.js        # Sky, light and colours per planet; the holo-displays
+│   ├── round-world.js      # Shared base of every planet: ground, clouds, collisions, displays, flight paths
+│   ├── themed-world.js     # Builds a themed planet from its description
+│   ├── worlds/             # The descriptions: origin-prime, tech-nexus, training-grounds, leadership-core, career-mission
+│   ├── innovation-prime.js # Innovation Prime: its cities, railway and traffic
 │   ├── innovation-cities.js # Ledger City, Transfer Station, Automation Labs
 │   ├── innovation-layout.js # Site map and railway routes
 │   ├── innovation-map.js   # Coastlines, districts and parks around the cities
@@ -224,6 +238,7 @@ Push to `main` and let Render deploy the latest commit (or trigger a manual depl
 - **`PROFILE`** (`app.js`) — name, title, bio, mission, values, facts, power level, and GitHub / LinkedIn / resume links.
 - **`locations`** (`app.js`) — one entry per planet: title, labels, category, orbit index, size, and panel content. The 3D scenes and interiors are generated from these.
 - **`CHARACTER_CONFIG` / `formProfiles`** (`app.js`) — avatar look and per-form colors, aura, and hair pose, shared by the 2D avatar and the 3D Saiyan.
+- **`space/worlds/*.js`** — each themed planet: map, districts, colours, sites (matched to the sections of the page, in order), landmarks, and traffic.
 - **`FUTURE_FACILITIES`** (`app.js`) — Innovation Prime sites still being built. Cloud Station and DevOps Outpost are parked here; set `active: true` to bring one back.
 - **`WORLD_W` / `WORLD_H` / `SUN`** (`app.js`) and **`ORBIT_SCALE` / `SUN_RADIUS` / `PLANET_LOOK`** (`space/solar-system.js`) — world scale, sun, orbits, and planet appearance.
 - **`SOLAR_MU` / `SOLAR_ORBIT`** (`app.js`) — orbital radii and speed scaling.
@@ -231,9 +246,9 @@ Push to `main` and let Render deploy the latest commit (or trigger a manual depl
 When you change `app.js`, `styles.css`, or the `space/` modules, bump the cache-busting query in `index.html`:
 
 ```html
-<link rel="stylesheet" href="space/space.css?v=22.0" />
+<link rel="stylesheet" href="space/space.css?v=27.0" />
 ...
-<script src="app.js?v=22.0"></script>
+<script src="app.js?v=27.0"></script>
 ```
 
 ---

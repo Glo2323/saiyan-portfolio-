@@ -75,7 +75,7 @@ export function createControls({ surface, engine, isBlocked, isOverview, onActio
     if (first) return; // the drag threshold itself must not jolt the view
     if (isOverview()) { engine.panOverview(dx, dy); return; }
     const k = e.pointerType === 'mouse' ? 0.0052 : 0.0072;
-    if (drag.look || engine.state.auto || engine.busy) {
+    if (drag.look || engine.state.auto || engine.state.tour || engine.busy) {
       f.look.held = true;
       f.look.yaw -= dx * k;
       f.look.pitch = Math.max(-MAX_PITCH - f.aimPitch, Math.min(MAX_PITCH - f.aimPitch, f.look.pitch - dy * k));

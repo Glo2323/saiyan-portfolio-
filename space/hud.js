@@ -89,8 +89,9 @@ export function createHud({ engine, locations, layer, onSelect, onPrompt, onLeav
       if (S.ov === 0) {
         if (S.phase === 'space' && S.auto) { text = `Flying to ${name(S.auto.id)}`; sub = 'Steer at any time to take back control'; }
         else if (S.phase === 'space' && S.near) { key = 'E'; text = `Enter ${name(S.near.id)}`; sub = 'Press E, or fly straight into the atmosphere'; }
+        else if (S.phase === 'inside' && S.tour) { text = `Flying to ${S.interior.boards[S.tour.i].station.title}`; sub = 'Steer at any time to take back control'; }
         else if (S.phase === 'inside' && S.board && !panelOpen) { key = 'E'; text = `Open ${S.board.station.title}`; sub = 'Full details'; }
-        else if (S.phase === 'inside' && !panelOpen) { key = 'E'; text = 'Read everything here'; sub = 'Fly to a display for one section'; }
+        else if (S.phase === 'inside' && !panelOpen) { key = 'E'; text = 'Read everything here'; sub = 'Pick a place and fly to it'; }
       }
       set(promptKey, 'textContent', key);
       promptKey.hidden = !key;

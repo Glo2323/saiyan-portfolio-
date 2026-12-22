@@ -13,7 +13,7 @@ export function latLon(lat, lon) {
 
 // One entry per project site, keyed by the facility id used in app.js. A site is built only while its facility
 // is listed there, so parked sites keep their place on the map and come back with a one-word change in app.js.
-const HUB = basis(latLon(8, 0));
+export const HUB = basis(latLon(8, 0));
 export const SITES = {
   'ledger-city': site(-458, 60, 104, '#ffcf6a', { x: 0, z: 84 }),
   'transfer-station': site(0, 0, 92, '#5fe9ff', { x: 0, z: 66 }),
@@ -26,7 +26,7 @@ function basis(n) {
   return { n, x, z, quat: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, n, z)) };
 }
 // Placed by map position: units east and south of Transfer Station.
-function site(east, south, radius, color, board) { return { ...basis(groundDir(HUB, east, south)), radius, color, board }; }
+export function site(east, south, radius, color, board) { return { ...basis(groundDir(HUB, east, south)), radius, color, board }; }
 
 // Direction of a point (x east, z south, in units along the ground) in a site.
 export function groundDir(s, x, z, out = V()) {
@@ -66,7 +66,7 @@ const ROUTES = {
 };
 
 const STEP = 4;
-function route(name, def) {
+export function route(name, def, sites = SITES) {
   const P = def.points, n = P.length, raw = [];
   const get = (i) => (def.closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))]);
   // Centripetal spline: long country stretches next to short city ones must not overshoot at the joints.
@@ -98,9 +98,9 @@ function route(name, def) {
     p.t = b.n.clone().sub(a.n).addScaledVector(p.n, -b.n.clone().sub(a.n).dot(p.n)).normalize();
     p.side = p.t.clone().cross(p.n); // right-hand side when facing along the line
   });
-  const r = { name, bridges: def.bridges.map(([x, z]) => groundDir(H, x, z)), color: def.color, closed: def.closed, length, step, samples: S };
+  const r = { name, bridges: (def.bridges || []).map(([x, z]) => groundDir(H, x, z)), color: def.color, closed: def.closed, length, step, samples: S };
   r.nearest = (dir) => { let best = 0, bd = -2; for (let i = 0; i < N; i++) { const k = S[i].n.dot(dir); if (k > bd) { bd = k; best = i; } } return best * step; };
-  r.stops = def.closed ? def.stops.map(([id, x, z]) => r.nearest(groundDir(SITES[id], x, z))).sort((a, b) => a - b) : [8, length - 8];
+  r.stops = def.closed ? (def.stops || []).map(([id, x, z]) => r.nearest(groundDir(sites[id], x, z))).sort((a, b) => a - b) : [8, length - 8];
   // Smooth frame at distance s: ground normal, direction, side and track height.
   r.frame = (s, out) => {
     let u = s / step;
@@ -119,8 +119,9 @@ export const LINES = Object.entries(ROUTES).map(([name, def]) => route(name, def
 export const line = (name) => LINES.find((l) => l.name === name);
 
 // Distance along the ground from a direction to the closest railway line.
-export function railDistance(dir) {
+export const railDistance = (dir) => lineDistance(LINES, dir);
+export function lineDistance(lines, dir) {
   let k = -1;
-  for (const l of LINES) for (let i = 0; i < l.samples.length; i += 2) k = Math.max(k, l.samples[i].n.dot(dir));
+  for (const l of lines) for (let i = 0; i < l.samples.length; i += 2) k = Math.max(k, l.samples[i].n.dot(dir));
   return Math.acos(Math.min(1, k)) * R;
 }

@@ -287,7 +287,7 @@ export function createSolarSystem(renderer, locations, { quality = 1, getStation
 
   const sphere = new T.SphereGeometry(1, quality > 0.8 ? 96 : 64, quality > 0.8 ? 64 : 40);
   const shell = new T.SphereGeometry(1, 48, 32);
-  const region = getMap(quality).mask;
+  const region = getMap(quality).mask, deck = bake(renderer, CLOUD_DECK, {}, texW, texW / 2);
   const planets = locations.map((loc, index) => {
     const look = PLANET_LOOK[loc.id];
     const radius = loc.size * PLANET_SCALE;
@@ -298,8 +298,8 @@ export function createSolarSystem(renderer, locations, { quality = 1, getStation
       uTexel: { value: new T.Vector2(1.5 / texW, 3 / texW) }, uAtmo: { value: new T.Vector3(...hex(look.atmosphere)) },
       uCenter: { value: new T.Vector3() }, uRingN: { value: new T.Vector3(0, 1, 0) }, uRing: { value: look.ring ? 1 : 0 }, uRadius: { value: radius },
     };
-    // cloud cover (red) and its self-shadow (green) for flying above and below; see innovation-prime.js
-    if (look.world) uniforms.uDeck = { value: bake(renderer, CLOUD_DECK, {}, texW, texW / 2) };
+    // cloud cover (red) and its self-shadow (green) for flying above and below; see round-world.js
+    uniforms.uDeck = { value: deck };
     const group = new T.Group();
     const tilt = new T.Group();
     tilt.rotation.z = look.tilt;

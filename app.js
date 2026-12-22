@@ -991,9 +991,12 @@
         state.view.y = state.viewTarget.y;
         state.view.zoom = state.viewTarget.zoom;
       } else {
-        state.view.x = approach(state.view.x, state.viewTarget.x, dt, 0.22);
-        state.view.y = approach(state.view.y, state.viewTarget.y, dt, 0.22);
-        state.view.zoom = approach(state.view.zoom, state.viewTarget.zoom, dt, 0.22);
+        // Zooming back to the explorer: track the (moving) anchored character tightly so the
+        // transition can actually settle; a slow follow lags behind fast inner orbits forever.
+        const smoothTime = (state.mode === 'transition' && state.transitionTo === 'explore') ? 0.08 : 0.22;
+        state.view.x = approach(state.view.x, state.viewTarget.x, dt, smoothTime);
+        state.view.y = approach(state.view.y, state.viewTarget.y, dt, smoothTime);
+        state.view.zoom = approach(state.view.zoom, state.viewTarget.zoom, dt, smoothTime);
       }
 
       state.camera.x = state.view.x;
@@ -1006,7 +1009,14 @@
         const dy = state.view.y - state.viewTarget.y;
         const dz = state.view.zoom - state.viewTarget.zoom;
         const dist = Math.hypot(dx, dy);
-        if (dist < 6 && Math.abs(dz) < 0.01) {
+        const distLimit = state.transitionTo === 'explore' ? 44 : 6;
+        if (dist < distLimit && Math.abs(dz) < 0.01) {
+          if (state.transitionTo === 'explore') {
+            // Snap the tiny remaining follow lag before handing control back to explore camera
+            state.view.x = state.viewTarget.x;
+            state.view.y = state.viewTarget.y;
+            state.view.zoom = state.viewTarget.zoom;
+          }
           completeTransition();
         }
       }
@@ -1018,6 +1028,13 @@
     const ty = vh / 2 - state.camera.y * scale;
     world.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
     return { tx, ty, scale, vw, vh };
+  }
+
+  function fitCameraZoom(boxW, boxH, pad = 0.92) {
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const baseScale = getBaseScale();
+    return Math.min(vw / (Math.max(1, boxW) * baseScale), vh / (Math.max(1, boxH) * baseScale)) * pad;
   }
 
   function getBaseScale() {
@@ -1066,7 +1083,7 @@
     galaxyToggle.setAttribute('aria-pressed', state.mode === 'galaxy' ? 'true' : 'false');
     galaxyToggle.textContent = showGalaxyUI ? 'Exit Galaxy Overview' : 'Galaxy Overview';
     const busy = state.traveling || state.arrival;
-    galaxyToggle.disabled = busy && !isGalaxyView();
+    galaxyToggle.disabled = busy && !isGalaxyUIVisible();
     galaxyToggle.title = galaxyToggle.disabled ? 'Galaxy Overview unavailable during travel' : 'Galaxy Overview (M)';
     const quickGalaxy = document.getElementById('quickGalaxy');
     if (quickGalaxy) {
@@ -1552,6 +1569,11 @@
     character.classList.toggle('charging', tr.phase === 'charge');
     character.classList.toggle('hyperspace', hs > 0.05);
     if (hyperspaceOverlay) hyperspaceOverlay.style.setProperty('--hs-opacity', String(Math.min(0.55, hs * 0.55)));
+  }
+
+  function approach(current, target, dt, smoothTime) {
+    const t = 1 - Math.exp(-dt / Math.max(0.0001, smoothTime));
+    return current + (target - current) * t;
   }
 
   function damp(current, target, dt, smoothTime) {

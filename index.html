@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=29.0" />
-  <link rel="stylesheet" href="space/space.css?v=29.0" />
+  <link rel="stylesheet" href="styles.css?v=30.0" />
+  <link rel="stylesheet" href="space/space.css?v=30.0" />
   <link rel="modulepreload" href="vendor/three.min.js" />
 </head>
 <body class="space-loading">
@@ -297,56 +297,74 @@
                 </g>
 
                 <g class="head-scale" transform="translate(60 53) scale(0.93 0.88) translate(-60 -55)">
-                <!-- NECK / HEAD / FACE: long oval, moderately defined jaw, clean-shaven -->
+                <!-- NECK / HEAD / FACE: the same proportions as the 3D face (space/face.js) -->
                 <g class="head-group">
-                  <path d="M56.3 50.4 L63.7 50.4 L64.1 60.4 Q60 62 55.9 60.4 Z" fill="var(--skin-tone)" />
-                  <path d="M56.4 53 Q60 56 63.6 53 L63.8 57.6 Q60 60 56.2 57.6 Z" fill="rgba(0,0,0,0.18)" />
+                  <path d="M56.2 49 L63.8 49 L64.2 60.4 Q60 62 55.8 60.4 Z" fill="var(--skin-tone)" />
+                  <path d="M56.1 51 Q60 58.6 63.9 51 L64 57.4 Q60 60 56 57.4 Z" fill="rgba(0,0,0,0.24)" />
                   <path d="M55.2 56.6 Q60 58.8 64.8 56.6 L65.6 62.4 Q60 64.6 54.4 62.4 Z" fill="var(--outfit-shirt)" />
                   <path d="M55.2 56.6 Q60 58.8 64.8 56.6" stroke="rgba(255,255,255,0.14)" stroke-width="0.6" fill="none" />
-                  <path d="M50.2 38.6 C48.3 37.8 47.5 39.8 47.9 42.3 C48.2 44.2 49.2 45.3 50.5 45 C50.2 43 50.1 40.8 50.2 38.6 Z" fill="url(#skinGrad)" />
-                  <path d="M69.8 38.6 C71.7 37.8 72.5 39.8 72.1 42.3 C71.8 44.2 70.8 45.3 69.5 45 C69.8 43 69.9 40.8 69.8 38.6 Z" fill="url(#skinGrad)" />
-                  <path d="M60 28.4 C66.7 28.4 70.3 33.3 70.3 39.6 C70.3 45.4 68.3 50.4 65.3 53 C63.9 54.2 62 55 60 55 C58 55 56.1 54.2 54.7 53 C51.7 50.4 49.7 45.4 49.7 39.6 C49.7 33.3 53.3 28.4 60 28.4 Z" fill="url(#skinGrad)" />
-                  <ellipse cx="63.2" cy="40.4" rx="6.4" ry="10.4" fill="url(#skinShadeGrad)" opacity="0.13" />
-                  <path d="M52.8 47.2 C54.8 51 57.4 53.2 60 53.2 C62.6 53.2 65.2 51 67.2 47.2" stroke="rgba(0,0,0,0.08)" stroke-width="0.9" fill="none" />
-                  <path d="M53.4 44.8 Q52.6 48.2 54.8 51.4" stroke="rgba(0,0,0,0.05)" stroke-width="0.7" fill="none" />
-                  <path d="M66.6 44.8 Q67.4 48.2 65.2 51.4" stroke="rgba(0,0,0,0.05)" stroke-width="0.7" fill="none" />
-                  <path d="M52.8 46.4 Q54.6 45.4 56.2 46" stroke="rgba(255,255,255,0.055)" stroke-width="0.8" fill="none" stroke-linecap="round" />
-                  <path d="M67.2 46.4 Q65.4 45.4 63.8 46" stroke="rgba(255,255,255,0.055)" stroke-width="0.8" fill="none" stroke-linecap="round" />
-                  <path d="M56 51.8 Q60 53.2 64 51.8" stroke="rgba(255,255,255,0.05)" stroke-width="0.8" fill="none" />
-                  <path d="M59.6 44.6 Q59.2 46.4 59.8 47.4" stroke="rgba(60,30,18,0.32)" stroke-width="0.75" fill="none" />
-                  <path d="M59.7 45.2 Q60.1 45.9 59.9 46.8" stroke="rgba(255,255,255,0.09)" stroke-width="0.5" fill="none" />
-                  <path d="M59.2 47.8 Q60 48.7 60.8 47.8" stroke="rgba(60,30,18,0.42)" stroke-width="0.95" fill="none" stroke-linecap="round" />
-                  <path d="M58.75 47.85 Q59.05 48.5 59.45 48.65" stroke="rgba(60,30,18,0.3)" stroke-width="0.6" fill="none" stroke-linecap="round" />
-                  <path d="M61.25 47.85 Q60.95 48.5 60.55 48.65" stroke="rgba(60,30,18,0.3)" stroke-width="0.6" fill="none" stroke-linecap="round" />
-                  <path d="M59.9 48.05 Q60 48.35 60.1 48.05" stroke="rgba(255,255,255,0.1)" stroke-width="0.5" fill="none" />
-                  <ellipse cx="60" cy="36.6" rx="7" ry="3" fill="rgba(255,255,255,0.04)" />
+                  <path d="M50.49 38.68 C48.36 37.66 47.58 39.71 47.97 42.17 C48.36 44.22 49.52 45.45 50.88 45.04 C50.49 42.99 50.30 40.94 50.49 38.68 Z" fill="url(#skinGrad)" />
+                  <path d="M69.51 38.68 C71.64 37.66 72.42 39.71 72.03 42.17 C71.64 44.22 70.48 45.45 69.12 45.04 C69.51 42.99 69.70 40.94 69.51 38.68 Z" fill="url(#skinGrad)" />
+                  <path d="M49.52 39.71 C48.75 39.71 48.55 40.94 49.14 42.17" stroke="rgba(50,24,14,0.4)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M70.48 39.71 C71.25 39.71 71.45 40.94 70.86 42.17" stroke="rgba(50,24,14,0.4)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M60 27 C66.40 27 69.70 31.92 69.70 38.07 C69.70 44.22 68.54 49.35 65.82 52.83 C64.07 55.09 62.13 55.70 60 55.70 C57.87 55.70 55.93 55.09 54.18 52.83 C51.46 49.35 50.30 44.22 50.30 38.07 C50.30 31.92 53.60 27 60 27 Z" fill="url(#skinGrad)" />
+                  <!-- soft modelling: temples, cheeks, the crease beside the smile, the hollow under the lip -->
+                  <path d="M50.30 35.20 C50.88 40.33 51.08 45.45 54.18 52.83 C51.46 49.35 50.30 44.22 50.30 38.07 Z" fill="rgba(70,34,20,0.3)" />
+                  <path d="M69.70 35.20 C69.12 40.33 68.92 45.45 65.82 52.83 C68.54 49.35 69.70 44.22 69.70 38.07 Z" fill="rgba(70,34,20,0.3)" />
+                  <ellipse cx="60" cy="32.53" rx="5" ry="2.5" fill="rgba(255,226,200,0.09)" />
+                  <path d="M56.31 43.40 C54.76 42.17 52.82 42.58 52.24 44.22 C53.02 45.86 55.15 46.07 56.31 43.40 Z" fill="rgba(255,206,170,0.04)" />
+                  <path d="M63.69 43.40 C65.24 42.17 67.18 42.58 67.76 44.22 C66.98 45.86 64.85 46.07 63.69 43.40 Z" fill="rgba(255,206,170,0.04)" />
+                  <path d="M56.61 44.84 C55.54 45.66 54.57 46.89 54.37 48.32" stroke="rgba(60,28,16,0.1)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M63.39 44.84 C64.46 45.66 65.43 46.89 65.63 48.32" stroke="rgba(60,28,16,0.1)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M58.06 51.40 Q60 50.68 61.94 51.40" stroke="rgba(60,28,16,0.2)" stroke-width="0.7" fill="none" stroke-linecap="round" />
+                  <!-- nose: a straight bridge, a rounded tip and soft wings -->
+                  <path d="M59.46 38.48 C59.61 40.94 59.13 42.17 59.03 43.40 C59.42 44.43 60.58 44.43 60.97 43.40 C60.87 42.17 60.39 40.94 60.54 38.48 Z" fill="rgba(255,220,190,0.13)" />
+                  <path d="M58.64 39.92 C58.84 41.35 58.45 41.97 58.06 42.58" stroke="rgba(60,28,16,0.2)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M61.36 39.92 C61.16 41.35 61.55 41.97 61.94 42.58" stroke="rgba(60,28,16,0.2)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                  <path d="M57.77 42.68 C56.80 42.99 56.61 44.43 57.38 44.94 C57.77 45.14 58.06 44.94 58.29 44.73" stroke="rgba(60,28,16,0.3)" stroke-width="0.5" fill="none" stroke-linecap="round" />
+                  <path d="M62.23 42.68 C63.20 42.99 63.39 44.43 62.62 44.94 C62.23 45.14 61.94 44.94 61.71 44.73" stroke="rgba(60,28,16,0.3)" stroke-width="0.5" fill="none" stroke-linecap="round" />
+                  <path d="M59.42 45.29 C58.93 44.67 58.06 44.67 57.83 45.04 C58.25 45.39 58.93 45.45 59.42 45.29 Z" fill="rgba(38,15,8,0.55)" />
+                  <path d="M60.58 45.29 C61.07 44.67 61.94 44.67 62.17 45.04 C61.75 45.39 61.07 45.45 60.58 45.29 Z" fill="rgba(38,15,8,0.55)" />
+                  <ellipse cx="60" cy="43.40" rx="0.95" ry="0.6" fill="rgba(255,230,205,0.12)" />
                   <g class="face-group">
                     <g class="brows">
-                      <path class="brow brow-l" d="M51.9 40.2 Q55 38.9 58 40.4" stroke="var(--hair-shadow)" stroke-width="1.9" stroke-linecap="round" fill="none" />
-                      <path class="brow brow-r" d="M68.1 40.2 Q65 38.9 62 40.4" stroke="var(--hair-shadow)" stroke-width="1.9" stroke-linecap="round" fill="none" />
+                      <path class="brow brow-l" d="M57.83 35.77 C56.12 35.24 53.99 34.99 51.95 36.22 C53.60 36.06 56.12 36.39 57.67 36.88 C58.06 36.63 58.06 35.92 57.83 35.77 Z" fill="var(--hair-shadow)" stroke="var(--hair-shadow)" stroke-width="0.45" stroke-linejoin="round" opacity="0.92" />
+                      <path class="brow brow-r" d="M62.17 35.77 C63.88 35.24 66.01 34.99 68.05 36.22 C66.40 36.06 63.88 36.39 62.33 36.88 C61.94 36.63 61.94 35.92 62.17 35.77 Z" fill="var(--hair-shadow)" stroke="var(--hair-shadow)" stroke-width="0.45" stroke-linejoin="round" opacity="0.92" />
                     </g>
-                    <path d="M52.8 41.9 Q55 41.1 57.5 41.8" stroke="rgba(0,0,0,0.12)" stroke-width="1.2" fill="none" stroke-linecap="round" />
-                    <path d="M67.2 41.9 Q65 41.1 62.5 41.8" stroke="rgba(0,0,0,0.12)" stroke-width="1.2" fill="none" stroke-linecap="round" />
+                    <path d="M56.99 37.62 C55.93 36.98 53.99 36.98 52.73 38.03" stroke="rgba(50,22,12,0.34)" stroke-width="0.55" fill="none" stroke-linecap="round" />
+                    <path d="M63.01 37.62 C64.07 36.98 66.01 36.98 67.28 38.03" stroke="rgba(50,22,12,0.34)" stroke-width="0.55" fill="none" stroke-linecap="round" />
                     <g class="eyes">
                       <g class="eye eye-l">
-                        <ellipse cx="55.05" cy="43.7" rx="2.35" ry="1.65" fill="#f4f5f8" />
-                        <ellipse class="eye-iris" cx="55.2" cy="43.75" rx="1.42" ry="1.5" fill="var(--eye-color)" />
-                        <circle class="eye-pupil" cx="55.27" cy="43.8" r="0.62" fill="#0d0b0a" />
-                        <circle cx="54.62" cy="43.2" r="0.38" fill="#ffffff" opacity="0.92" />
-                        <path d="M52.65 43.1 Q55.05 41.5 57.45 42.6" stroke="rgba(42,24,14,0.6)" stroke-width="0.85" fill="none" stroke-linecap="round" />
-                        <path d="M52.95 45 Q55.05 45.6 57.15 44.9" stroke="rgba(42,24,14,0.2)" stroke-width="0.55" fill="none" stroke-linecap="round" />
+                        <clipPath id="eyeShapeL"><path d="M57.28 39.71 C56.41 37.95 53.79 37.66 52.53 39.09 C53.50 40.65 55.93 40.78 57.28 39.71 Z" /></clipPath>
+                        <path d="M57.28 39.71 C56.41 37.95 53.79 37.66 52.53 39.09 C53.50 40.65 55.93 40.78 57.28 39.71 Z" fill="#f1eeea" />
+                        <g clip-path="url(#eyeShapeL)">
+                          <circle class="eye-iris" cx="54.99" cy="39.2" r="1.5" fill="var(--eye-color)" />
+                          <circle class="eye-pupil" cx="54.99" cy="39.2" r="0.72" fill="#0d0b0a" />
+                          <path d="M57.48 37.45 L52.43 37.45 L52.43 38.68 C53.99 38.27 56.31 38.58 57.48 39.71 Z" fill="rgba(40,18,10,0.3)" />
+                        </g>
+                        <circle cx="54.54" cy="38.72" r="0.34" fill="#ffffff" opacity="0.95" />
+                        <path d="M57.28 39.71 C56.41 37.91 53.79 37.62 52.53 39.09" stroke="rgba(28,15,10,0.85)" stroke-width="0.52" fill="none" stroke-linecap="round" />
+                        <path d="M56.80 40.12 C55.73 40.84 53.70 40.69 52.73 39.34" stroke="rgba(42,20,12,0.42)" stroke-width="0.4" fill="none" stroke-linecap="round" />
                       </g>
                       <g class="eye eye-r">
-                        <ellipse cx="64.95" cy="43.7" rx="2.35" ry="1.65" fill="#f4f5f8" />
-                        <ellipse class="eye-iris" cx="64.8" cy="43.75" rx="1.42" ry="1.5" fill="var(--eye-color)" />
-                        <circle class="eye-pupil" cx="64.73" cy="43.8" r="0.62" fill="#0d0b0a" />
-                        <circle cx="65.38" cy="43.2" r="0.38" fill="#ffffff" opacity="0.92" />
-                        <path d="M67.35 43.1 Q64.95 41.5 62.55 42.6" stroke="rgba(42,24,14,0.6)" stroke-width="0.85" fill="none" stroke-linecap="round" />
-                        <path d="M67.05 45 Q64.95 45.6 62.85 44.9" stroke="rgba(42,24,14,0.2)" stroke-width="0.55" fill="none" stroke-linecap="round" />
+                        <clipPath id="eyeShapeR"><path d="M62.72 39.71 C63.59 37.95 66.21 37.66 67.47 39.09 C66.50 40.65 64.07 40.78 62.72 39.71 Z" /></clipPath>
+                        <path d="M62.72 39.71 C63.59 37.95 66.21 37.66 67.47 39.09 C66.50 40.65 64.07 40.78 62.72 39.71 Z" fill="#f1eeea" />
+                        <g clip-path="url(#eyeShapeR)">
+                          <circle class="eye-iris" cx="65.01" cy="39.2" r="1.5" fill="var(--eye-color)" />
+                          <circle class="eye-pupil" cx="65.01" cy="39.2" r="0.72" fill="#0d0b0a" />
+                          <path d="M62.52 37.45 L67.57 37.45 L67.57 38.68 C66.01 38.27 63.69 38.58 62.52 39.71 Z" fill="rgba(40,18,10,0.3)" />
+                        </g>
+                        <circle cx="64.56" cy="38.72" r="0.34" fill="#ffffff" opacity="0.95" />
+                        <path d="M62.72 39.71 C63.59 37.91 66.21 37.62 67.47 39.09" stroke="rgba(28,15,10,0.85)" stroke-width="0.52" fill="none" stroke-linecap="round" />
+                        <path d="M63.20 40.12 C64.27 40.84 66.31 40.69 67.28 39.34" stroke="rgba(42,20,12,0.42)" stroke-width="0.4" fill="none" stroke-linecap="round" />
                       </g>
                     </g>
-                    <path d="M56.2 50 Q58.6 49.2 60 49.6 Q61.4 49.2 63.8 50 Q60 54.4 56.2 50 Z" fill="var(--lip-tone)" />
-                    <path class="mouth" d="M56.8 50.2 Q60 50.6 63.2 50.2 Q60 52.9 56.8 50.2 Z" fill="#f3eee6" />
+                    <path d="M55.25 47.60 C56.90 47.34 58.84 46.52 59.42 46.52 C59.77 46.52 59.81 46.72 60 46.72 C60.19 46.72 60.23 46.52 60.58 46.52 C61.16 46.52 63.10 47.34 64.75 47.60 C63.30 49.76 61.55 50.54 60 50.54 C58.45 50.54 56.70 49.76 55.25 47.60 Z" fill="var(--lip-tone)" />
+                    <path d="M57.67 49.86 Q60 50.47 62.33 49.86" stroke="rgba(255,214,190,0.2)" stroke-width="0.6" fill="none" stroke-linecap="round" />
+                    <g class="mouth">
+                      <path d="M55.83 47.71 C57.67 47.50 59.03 47.34 60 47.42 C60.97 47.34 62.33 47.50 64.17 47.71 C62.72 49.14 61.36 49.55 60 49.55 C58.64 49.55 57.28 49.14 55.83 47.71 Z" fill="#3a1512" />
+                      <path d="M56.12 47.75 C57.67 47.54 59.03 47.38 60 47.46 C60.97 47.38 62.33 47.54 63.88 47.75 C62.52 48.77 61.36 49.06 60 49.06 C58.64 49.06 57.48 48.77 56.12 47.75 Z" fill="#f5f1ea" />
+                    </g>
                   </g>
                 </g>
 
@@ -436,11 +454,13 @@
             <div><dt><kbd>X</kbd></dt><dd>Return to space</dd></div>
             <div><dt><kbd>M</kbd></dt><dd>Galaxy Overview</dd></div>
             <div><dt><kbd>1</kbd>–<kbd>7</kbd></dt><dd>Transform, Esc cancels</dd></div>
+            <div><dt>Hold <kbd>F</kbd></dt><dd>Charge up, let go to release</dd></div>
           </dl>
           <dl class="help-touch">
             <div><dt>Left stick</dt><dd>Push up to fly, sideways to turn, down to brake</dd></div>
             <div><dt>Drag</dt><dd>Steer the view</dd></div>
             <div><dt>Boost, ▲, ▼</dt><dd>Speed up, climb, descend</dd></div>
+            <div><dt>Charge</dt><dd>Hold to build your aura, let go to release it</dd></div>
             <div><dt>Tap a planet</dt><dd>Fly there automatically</dd></div>
           </dl>
           <p>Prefer not to fly? Pick any destination in the Scouter and autopilot takes you there.</p>
@@ -455,6 +475,11 @@
           </div>
         </div>
       </div>
+
+      <button type="button" class="charge-button" id="chargeButton" aria-label="Charge up: hold to build your aura" aria-pressed="false" aria-keyshortcuts="F" title="Hold to charge up (F)">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="charge-track" cx="50" cy="50" r="46"/><circle class="charge-level" cx="50" cy="50" r="46" pathLength="100"/><path class="charge-bolt" d="M55 17 34 48h13l-5 23 24-33H52z"/></svg>
+        <span aria-hidden="true"><strong id="chargeText">Charge</strong><kbd>F</kbd></span>
+      </button>
 
       <section class="transform-panel" id="transformPanel" aria-label="Saiyan transformations">
         <div class="transform-header" id="transformHandle">
@@ -567,6 +592,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=29.0"></script>
+  <script src="app.js?v=30.0"></script>
 </body>
 </html>

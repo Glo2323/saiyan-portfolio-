@@ -161,7 +161,7 @@ export function createAura() {
     applyForm(profile, formFx) { fx = formFx; u.uA.value.set(profile.aura.color); u.uB.value.set(profile.aura.color2); },
     // Colour the build-up in the colour of the form being reached for.
     tint(color, color2) { u.uA.value.set(color); u.uB.value.set(color2); },
-    /* s: speed 0..1, charge 0..1+, burst 0..1, gather 0..1, arcs 0..1, still, opacity, px (drawing height), shape (form whose aura is building) */
+    /* s: speed 0..1, charge 0..1+, burst 0..1, gather 0..1, arcs 0..1, still, opacity, px (drawing height), shape (form whose aura is building), swell 0..1 (charged by hand: a bigger aura) */
     update(dt, time, s) {
       const a = (s.shape || fx).aura, k = s.still ? 0.35 : 1;
       for (const key in cur) cur[key] = damp(cur[key], a[key], dt, 0.35);
@@ -170,7 +170,7 @@ export function createAura() {
       const beat = s.still ? 0 : beatAt(pulseClock) * cur.pulse * (s.gentle ? 0.4 : 1);
       const want = cur.power * (0.82 + s.speed * 0.2) + s.speed * 0.2 + s.charge * 0.75 + s.burst * 0.9 + beat * 0.3;
       power = damp(power, want, dt, 0.1);
-      grow = damp(grow, 0.86 + s.speed * 0.06 + s.charge * 0.3 + s.burst * 0.55 + beat * 0.07, dt, 0.09);
+      grow = damp(grow, 0.86 + s.speed * 0.06 + s.charge * 0.3 + s.burst * 0.55 + beat * 0.07 + (s.swell || 0) * 0.4, dt, 0.09);
       u.uTime.value = time * k;
       u.uFlow.value += dt * k * cur.speed * (1.1 + s.charge * 0.9 + s.speed * 0.8);
       u.uPower.value = Math.min(power, a.height > 1.3 ? 1.15 : 1.35); // tall auras stay readable at full blast

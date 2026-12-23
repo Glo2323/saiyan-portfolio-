@@ -3,7 +3,8 @@
 // still loading, the synthesised burst plays instead.
 //
 // Voices: a sub rumble, a pulsing "charge" roar that climbs with the build-up, electrical crackle, a layered burst at the
-// moment of change, a continuous aura hum, and the planet's own low rumble when the ground is near.
+// moment of change, a continuous aura hum, and the planet's own low rumble when the ground is near. The charge-up button
+// has its own open-ended roar that follows the energy gathered, and a burst when it is let go.
 export const VOICE = {
   //      charge roar: start/end pitch, wave, pulse rate from/to, filter from/to | burst: sub pitch, length, brightness | hum: pitches, filter, pulse, level
   ssj:  { charge: { f: [70, 210], wave: 'sawtooth', beat: [5, 13], cut: [260, 2100], air: 0.55, shimmer: 0 }, burst: { sub: 105, len: 1.7, bright: 5200, hits: 1 }, hum: { f: [98, 147], cut: 620, beat: 6.5, level: 0.5, air: 0.5 }, crackle: 0, room: 0.3 },
@@ -20,6 +21,9 @@ const saiyan = { file: 'saiyan.mp3', hit: 0.08, gain: 0.85, rest: 0.55 };
 const divine = { file: 'saiyan-god.mp3', hit: 0.805, gain: 2.2, rest: 1 };
 const instinct = { file: 'ultra-instinct.mp3', hit: 1.395, gain: 2, rest: 1 };
 export const RECORDED = { ssj: saiyan, ssj2: saiyan, ssj3: saiyan, god: divine, blue: divine, ui: instinct };
+
+// The charge-up button in the base form, which has no voice of its own.
+const HAND = { charge: { f: [62, 185], wave: 'sawtooth', beat: [4, 12], cut: [240, 1900], air: 0.6, shimmer: 0 }, burst: { sub: 98, len: 1.5, bright: 4600 }, room: 0.35, crackle: 0.3 };
 
 let noiseCache = null;
 function noiseBuffer(ctx) {
@@ -136,6 +140,30 @@ export function createSynth(ctx, out) {
       nodes.push(osc('sine', H.beat * 0.37, gain(H.cut * 0.5, air.frequency), t));
       return { bus, nodes, level: H.level * 0.2 };
     },
+    // Holding the charge-up button: a roar with no fixed end. set(level) moves it between quiet and full, 0..1.
+    hold(id, t, { ground = 0, tier = 0.5 } = {}) {
+      const V = VOICE[id] || HAND, C = V.charge, bus = gain(0, dry), nodes = [], moves = [];
+      bus.connect(gain((V.room || 0.3) * 0.5, verb));
+      const lift = (param, from, to) => { param.setValueAtTime(from, t); moves.push([param, from, to]); };
+      const beat = gain(0.62, bus), cut = filter('lowpass', C.cut[0], 3, beat), lfo = osc('sine', C.beat[0], gain(0.36, beat.gain), t);
+      nodes.push(lfo); lift(lfo.frequency, C.beat[0], C.beat[1]); lift(cut.frequency, C.cut[0], C.cut[1]);
+      const tone = gain(0, cut); lift(tone.gain, 0.07, 0.24);
+      for (const [mul, det] of [[1, -9], [1.005, 8], [0.5, 0]]) { const o = osc(C.wave, C.f[0] * mul, tone, t); o.detune.value = det; lift(o.frequency, C.f[0] * mul, C.f[1] * mul); nodes.push(o); }
+      const air = gain(0, beat), band = filter('bandpass', 320, 0.9, air); lift(air.gain, 0.03, C.air * 0.85); lift(band.frequency, 320, 1300 + C.cut[1] * 0.35); nodes.push(noise(band, t));
+      const low = gain(0, bus), sub = osc('sine', 38, low, t); lift(low.gain, 0.08, 0.26 + tier * 0.24); lift(sub.frequency, 38, 52); nodes.push(sub);
+      if (ground > 0.05) { const g = gain(0, bus), f = filter('lowpass', 110, 1.2, g); lift(g.gain, 0.02, 1.1 * ground * (0.4 + tier)); nodes.push(noise(f, t, 0, 0.5)); }
+      if (C.shimmer) [3, 4, 6].forEach((h, i) => { const g = gain(0, bus), o = osc('sine', C.f[0] * h, g, t); lift(o.frequency, C.f[0] * h, C.f[1] * h); lift(g.gain, 0.0005, (C.shimmer * 0.05) / (1 + i * 0.5)); nodes.push(o); });
+      bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(0.62, t + 0.18);
+      return { bus, nodes, crackle: V.crackle, set(k, at) { for (const [param, a, b] of moves) param.setTargetAtTime(a + (b - a) * k, at, 0.07); } };
+    },
+    // Letting go: the same kind of blast as a transformation, as strong as what was gathered.
+    unleash(id, t, k, { ground = 0, tier = 0.5 } = {}) {
+      const V = VOICE[id] || HAND, bus = gain(0.5 + k * 0.9, dry); bus.connect(gain(V.room || 0.3, verb));
+      this.boom(t, 0.4 + k * 0.6, { ...V.burst, len: V.burst.len * (0.55 + k * 0.45), bright: V.burst.bright * (0.5 + k * 0.5) }, bus);
+      if (V.crackle && k > 0.6) crackle(bus, t + 0.1, t + 0.9, V.crackle * 0.6, 0.8);
+      rumble(bus, t, ground * k, tier);
+      return { bus, end: t + 5 };
+    },
     powerDown(t) {
       const g = gain(0, dry); g.connect(gain(0.3, verb)); g.gain.setValueAtTime(EPS, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.08); g.gain.exponentialRampToValueAtTime(EPS, t + 0.95);
       const f = filter('lowpass', 1600, 1, g); f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.9); noise(f, t, t + 1);
@@ -147,7 +175,7 @@ export function createSynth(ctx, out) {
 
 // Live playback: starts on the visitor's own click, follows the settings, and goes quiet in a hidden tab.
 export function createAudio(settings) {
-  let ctx = null, master = null, synth = null, rise = null, lead = null, shot = null, aura = null, zap = 0, wantHum = 'base';
+  let ctx = null, master = null, synth = null, rise = null, lead = null, held = null, shot = null, aura = null, zap = 0, step = 0, wantHum = 'base';
   const level = () => (settings.sound ? settings.volume : 0);
   function ready() {
     if (!settings.sound) return false;
@@ -182,7 +210,7 @@ export function createAudio(settings) {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + time);
     window.setTimeout(() => { if (voice.nodes) for (const n of voice.nodes) try { n.stop(); } catch (_) {} voice.bus.disconnect(); }, time * 1000 + 120);
   }
-  function quiet(time) { drop(rise, time); drop(lead, time); rise = lead = null; } // whatever is building up
+  function quiet(time) { drop(rise, time); drop(lead, time); drop(held, time); rise = lead = held = null; } // whatever is building up
   const api = {
     get context() { return ctx; },
     charge(id, dur, env) {
@@ -196,6 +224,29 @@ export function createAudio(settings) {
       if (!ready()) return;
       quiet(0.3); drop(shot, 0.3);
       const rec = recording(id), b = shot = rec && rec.buffer ? synth.recorded(id, rec.buffer, now(), env) : synth.burst(id, now(), env);
+      window.setTimeout(() => b.bus.disconnect(), 6500);
+    },
+    // the charge-up button: held, building, let go (k: how much had been gathered, 0 for a quiet end)
+    gather(id, env) {
+      if (!ready()) return;
+      quiet(0.1);
+      if (aura) aura.bus.gain.setTargetAtTime(aura.level * 0.5, now(), 0.12);
+      held = synth.hold(id, now(), env); held.id = id; step = 0;
+    },
+    strength(k) {
+      if (!held || ctx.currentTime < step) return;
+      const t = now(), c = held.crackle || 0;
+      held.set(k, t); step = t + 0.05;
+      if (c && k > 0.55 && Math.random() < 0.1 * k) synth.crackleOnce(t, c * 0.5 * k);
+    },
+    letGo(k, env) {
+      if (!held) return;
+      const id = held.id;
+      quiet(k ? 0.12 : 0.3);
+      if (aura) aura.bus.gain.setTargetAtTime(aura.level, now(), 0.5);
+      if (!k || !ready()) return;
+      drop(shot, 0.4);
+      const b = shot = synth.unleash(id, now(), k, env);
       window.setTimeout(() => b.bus.disconnect(), 6500);
     },
     pulse() { if (ready()) synth.boom(now(), 0.32, { sub: 90, len: 0.8, bright: 2200 }); },

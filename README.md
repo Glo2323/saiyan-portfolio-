@@ -51,6 +51,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
 - After landing, the character stays anchored to the planet and inherits its orbital motion.
 - The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same skin tone, middle-parted two-strand twists, outfit, and form profiles. The outfit is Goku Black's: a dark grey wrap tunic over a black high-necked undershirt, a red sash, loose black trousers, white boots, one green Potara earring and a Time Ring. Its colours are in `outfit` in `CHARACTER_CONFIG` (`app.js`); in 3D the tunic's hem and the ends of the sash move with the legs, the flight and the aura. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when the character turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
+- The face is modelled on Messi's own proportions, measured in face-widths from the point between the eyes (`space/face.js`): soft jaw, wide almond eyes, rounded nose, open smile. It blinks, looks around, frowns when power builds and shouts at the peak. The Scouter portrait in `index.html` uses the same measurements. The 3D view opens on the character's face, then the camera swings behind for the flight.
 - Seven transformable forms with distinct hair, aura, and eye colors:
 
   | Form | Name |
@@ -71,6 +72,12 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - **Effects & sound** in the panel sets cinematic camera, shake, flashes, sound, volume and quality. `prefers-reduced-motion` starts with camera, shake and flashes off.
 - Sound is synthesised in the browser. `RECORDED` in `space/audio.js` can name a recording for a form, kept in `assets/audio/`. It plays in place of the synthesised burst, lined up so its hit lands on the change, and the synthesised burst plays whenever the file is missing. To put a form back on the synthesised sound, remove it from `RECORDED`; to change a recording, replace its file and set `hit` to the second where its burst starts.
 - To make something in a new scene react in a special way, tag its material: `material.userData.surge = 'lamp' | 'rail' | 'loose' | 'machine' | 'leaf'`. Everything else catches the light automatically.
+
+### Charge-up button
+- Hold the lightning button (touch or mouse), or **F**, and the aura builds for about three seconds up to **MAX**; let go and the energy bursts outward, as strong as what was gathered. The form never changes.
+- Hands-on, the character stops, braces and the camera comes round to the front. Keep flying, or stay on autopilot, and the aura builds on the move instead.
+- Charge first and transform while still holding: the energy already gathered shortens the build-up.
+- With the button focused, **Space** or **Enter** can be held too, and a plain click (voice or switch control) charges and releases by itself. Shake, flashes, camera and sound follow **Effects & sound**. The 2D map has a simple version.
 
 ### Polish
 - Form-reactive aura, rim light, speed glow, landing impact, and energy particle effects.
@@ -164,6 +171,7 @@ saiyan-portfolio/
 │   ├── flight.js           # Flight model and chase camera
 │   ├── controls.js         # Keyboard, mouse, and touch input
 │   ├── saiyan.js           # Jointed 3D Saiyan character
+│   ├── face.js             # The face: shape, eyes, brows, mouth and expressions
 │   ├── hair.js             # The two-strand twists: layout, motion and shading
 │   ├── forms.js            # How each form powers up: timing, pose, hair, aura, camera
 │   ├── powerup.js          # Transformation director: timeline, camera, world and screen effects

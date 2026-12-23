@@ -5,6 +5,7 @@ import * as T from '../vendor/three.min.js';
 import { createAura } from './aura.js';
 import { formFx } from './forms.js';
 import { createHair } from './hair.js';
+import { createFace } from './face.js';
 
 const damp = (c, t, dt, s) => c + (t - c) * (1 - Math.exp(-dt / s));
 
@@ -22,8 +23,6 @@ const POSES = {
   calm: { shX: [0.06, 0.06], shZ: [0.2, 0.2], el: [-0.16, -0.16], hip: [0, -0.16], hipZ: [0.05, 0.05], kn: [0.06, 0.34], head: 0.22 },
   open: { shX: [0.12, 0.12], shZ: [0.62, 0.62], el: [-0.24, -0.24], hip: [0.04, -0.3], hipZ: [0.06, 0.06], kn: [0.08, 0.62], head: -0.12 },
 };
-
-const BROW = 0.033;
 
 export function createSaiyan(config, detail = 1) {
   const root = new T.Group();      // world position + orientation
@@ -48,12 +47,12 @@ export function createSaiyan(config, detail = 1) {
       // `centroid` keeps the rim from sparkling along triangle edges
       s.vertexShader = 'centroid varying float vFacing;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFacing = abs(dot(normalize(transformedNormal), normalize(mvPosition.xyz)));');
       s.fragmentShader = 'centroid varying float vFacing; uniform vec3 uRim; uniform float uRimAmt;\n' + s.fragmentShader.replace('#include <opaque_fragment>',
-        'float rimK = pow(clamp(1. - vFacing, 0., 1.), 2.6); outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>');
+        `float rimK = pow(clamp(1. - vFacing, 0., 1.), 2.6)${shade === 'skin' ? ' * .4' : ''}; outgoingLight += uRim * rimK * uRimAmt;\n#include <opaque_fragment>`);
       if (shade === 'cloth') { // creases are drawn as crisp cartoon shadows, `fold` 0..1 is how deep the cloth is pinched
         s.vertexShader = 'attribute float fold; varying float vFold;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFold = fold;');
         s.fragmentShader = 'varying float vFold;\n' + s.fragmentShader.replace('#include <color_fragment>',
           '#include <color_fragment>\nfloat fw = fwidth(vFold) * .8 + .01; diffuseColor.rgb *= 1. - .3 * smoothstep(.3 - fw, .3 + fw, vFold) - .22 * smoothstep(.68 - fw, .68 + fw, vFold);');
-      } else if (shade) hair[shade](s);
+      } else if (shade && shade !== 'skin') hair[shade](s);
     };
     m.customProgramCacheKey = () => `saiyan-${shade || 'toon'}`;
     return m;
@@ -61,10 +60,9 @@ export function createSaiyan(config, detail = 1) {
 
   const c = config;
   const mat = {
-    skin: toon(c.skinHighlight), lip: toon(c.lip, { side: T.DoubleSide }), gi: toon(c.outfit.giHighlight, { side: T.DoubleSide }, 'cloth'), giEdge: toon(c.outfit.gi, { side: T.DoubleSide }), shirt: toon(c.outfit.shirt, { side: T.DoubleSide }, 'cloth'),
+    skin: toon(c.skinHighlight, { gradientMap: soft }, 'skin'), gi: toon(c.outfit.giHighlight, { side: T.DoubleSide }, 'cloth'), giEdge: toon(c.outfit.gi, { side: T.DoubleSide }), shirt: toon(c.outfit.shirt, { side: T.DoubleSide }, 'cloth'),
     sash: toon(c.outfit.sash, { side: T.DoubleSide }, 'cloth'), pants: toon(c.outfit.pants, { side: T.DoubleSide }, 'cloth'), boot: toon(c.outfit.bootsLight), bootTrim: toon(c.outfit.boots), sole: toon(c.outfit.sole), gold: toon(c.outfit.gold), potara: toon(c.outfit.potara), ring: toon(c.outfit.ring),
-    hair: toon(c.hair.base, { gradientMap: soft }, 'shadeTwists'), scalp: toon(c.hair.base, { gradientMap: soft }, 'shadeScalp'), eye: new T.MeshBasicMaterial({ color: '#f1efee' }), iris: new T.MeshBasicMaterial({ color: c.eyeColor }), pupil: new T.MeshBasicMaterial({ color: '#0c0807' }), glint: new T.MeshBasicMaterial({ color: '#ffffff' }),
-    brow: toon(c.hair.shadow), lash: new T.MeshBasicMaterial({ color: '#1d110c' }), shade: toon(c.skinTone), teeth: new T.MeshBasicMaterial({ color: '#f3eee6', side: T.DoubleSide }),
+    hair: toon(c.hair.base, { gradientMap: soft }, 'shadeTwists'), scalp: toon(c.hair.base, { gradientMap: soft }, 'shadeScalp'),
   };
   const add = (parent, geo, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
     const m = new T.Mesh(geo, material);
@@ -254,29 +252,11 @@ export function createSaiyan(config, detail = 1) {
   // head
   const neck = joint(body, 0, 0.688);
   const head = joint(neck, 0, 0.13);
-  add(head, faceGeometry(), mat.skin);
-  // smile: lips either side of the teeth
-  const lipLine = (rows) => sheet(rows.map(([y, z, w, bow]) => Array.from({ length: 13 }, (_, i) => { const k = i / 6 - 1; return [k * w, y + 0.013 * k * k - bow * Math.exp(-k * k * 22) - 0.002 * Math.cos(k * 1.5), z + 0.002 - 0.0125 * k * k]; })));
-  add(head, lipLine([[-0.0705, 0.1, 0.035, 0], [-0.0815, 0.1, 0.031, 0]]), mat.teeth);
-  add(head, lipLine([[-0.0605, 0.0975, 0.038, 0.0025], [-0.0665, 0.105, 0.0385, 0.0012], [-0.0725, 0.102, 0.0375, 0]]), mat.lip);
-  add(head, lipLine([[-0.0795, 0.101, 0.0355, 0], [-0.087, 0.106, 0.031, 0], [-0.0955, 0.096, 0.024, 0]]), mat.lip);
-  const brows = [];
-  for (const s of [-1, 1]) {
-    add(head, ball, mat.skin, s * 0.103, -0.012, -0.006, 0.013, 0.028, 0.02); // ear
-    add(head, ball, mat.shade, s * 0.0095, -0.0415, 0.1225, 0.0048, 0.0026, 0.004); // nostril
-    add(head, ball, mat.eye, s * 0.039, 0.008, 0.0875, 0.0205, 0.0126, 0.013).rotation.y = s * 0.25;
-    add(head, ball, mat.iris, s * 0.0392, 0.0085, 0.097, 0.0102, 0.0108, 0.0055);
-    add(head, ball, mat.pupil, s * 0.0393, 0.0085, 0.1006, 0.005, 0.0054, 0.0026);
-    add(head, ball, mat.glint, s * 0.0393 + 0.0035, 0.0125, 0.1026, 0.0019);
-    const lid = add(head, new T.TorusGeometry(0.0212, 0.0024, 6, 14, Math.PI * 0.86), mat.lash, s * 0.039, 0.004, 0.0945, 1, 0.8, 1); // upper lid
-    lid.rotation.set(-0.12, s * 0.25, 0.22);
-    const b = add(head, new T.CapsuleGeometry(0.0068, 0.04, 3, 8), mat.brow, s * 0.042, BROW, 0.0972, 0.85, 1, 0.55);
-    b.rotation.set(0, s * 0.3, Math.PI / 2 - s * 0.04, 'YXZ');
-    brows.push({ b, s });
-  }
+  const face = createFace({ config: c, toon, soft, detail });
+    head.add(face.group);
 
   // one Potara earring, on the left ear
-  const earring = joint(head, 0.108, -0.036, -0.002);
+  const earring = joint(head, 0.1, -0.048, -0.012);
   add(earring, ball, mat.gold, 0, 0, 0, 0.0052);
   add(earring, new T.CylinderGeometry(0.0062, 0.0085, 0.008, 12), mat.gold, 0, -0.0085, 0);
   add(earring, ball, mat.potara, 0, -0.0245, 0, 0.0145);
@@ -298,32 +278,9 @@ export function createSaiyan(config, detail = 1) {
   const cur = JSON.parse(JSON.stringify(POSES.hover));
   let burst = 0;
 
-  // One smooth head: long oval, soft cheekbones, narrow chin, straight nose.
-  function faceGeometry() {
-    const g = new T.SphereGeometry(1, 56, 44), p = g.attributes.position, bump = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
-    for (let i = 0; i < p.count; i++) {
-      const nx = p.getX(i), ny = p.getY(i), nz = p.getZ(i), low = Math.max(0, -ny);
-      let x = nx * 0.1 * (1 + 0.2 * bump(low, 0, 0.66, 0, 0.3, 1) - 0.1 * low ** 4), y = ny * (ny < 0 ? 0.146 : 0.139), z = nz * (nz > 0 ? 0.112 : 0.118) * (1 - 0.1 * low * low);
-      if (nz > 0) {
-        const ax = Math.abs(x), front = Math.min(1, nz * 1.6);
-        let d = -0.007 * bump(ax, y, 0.041, 0.006, 0.02, 0.017);          // eye sockets
-        d += 0.005 * bump(ax, y, 0.055, -0.03, 0.022, 0.024);            // cheekbones
-        d += 0.0155 * bump(x, y, 0, -0.008, 0.0105, 0.03);               // bridge
-        d += 0.0185 * bump(x, y, 0, -0.034, 0.0135, 0.0125);             // tip
-        d += 0.0125 * bump(ax, y, 0.0165, -0.036, 0.0085, 0.0095);         // wings
-        d += 0.006 * bump(x, y, 0, -0.078, 0.034, 0.024);                // mouth
-        d += 0.009 * bump(x, y, 0, -0.125, 0.028, 0.02);                 // chin
-        z += d * front;
-      }
-      p.setXYZ(i, x, y, z);
-    }
-    g.computeVertexNormals();
-    return g;
-  }
-
   return {
     root, aura,
-    burst() { burst = 1; hair.burst(); },
+    burst(k = 1) { burst = Math.max(burst, k); hair.burst(k); },
     // Show a form's colours arriving before the change, `k` 0..1.
     ahead(profile) { hairBase.ahead.set(profile.hair.base).lerp(new T.Color(profile.hair.highlight), 0.35); aura.tint(profile.aura.color, profile.aura.color2); },
     // Colours follow the same form profiles as the SVG avatar.
@@ -335,8 +292,8 @@ export function createSaiyan(config, detail = 1) {
       hair.uniforms.uSheen.value.set(profile.hair.highlight).lerp(new T.Color('#fff'), profile.aura.opacity > 0.2 ? 0.45 : 0.6);
       hair.uniforms.uGlow.value.set(profile.aura.color);
       aura.applyForm(profile, fx);
-      mat.brow.color.set(profile.hair.shadow);
-      mat.iris.color.set(profile.eye);
+      face.brow.color.set(profile.hair.shadow);
+      face.iris.color.set(profile.eye);
       rim.value.set(profile.aura.color);
     },
     // weights: { hover, fly, boost, brake, charge }, avatar: smoothed values from the existing avatar system
@@ -353,15 +310,14 @@ export function createSaiyan(config, detail = 1) {
         a.el.rotation.x = cur.el[i];
       });
       legs.forEach((l, i) => {
-        l.hip.rotation.set(cur.hip[i] + w2 * 0.05 * idle + (1 - idle) * Math.sin(time * 6 + i * 2) * 0.02, 0, l.s * cur.hipZ[i] + s.bank * 0.12);
+        l.hip.rotation.set(cur.hip[i] + w2 * 0.05 * idle + (s.still ? 0 : 1 - idle) * Math.sin(time * 6 + i * 2) * 0.02, 0, l.s * cur.hipZ[i] + s.bank * 0.12);
         l.kn.rotation.x = cur.kn[i] - w * 0.06 * idle;
       });
       neck.rotation.set(cur.head * 0.5, s.look * 0.5 + s.turn * 0.3, 0);
       head.rotation.set(cur.head * 0.5, s.look * 0.5, -s.bank * 0.2);
       body.position.y = 0.02 + w * 0.045 * idle;
-      brows.forEach(({ b, s: side }) => { b.rotation.z = Math.PI / 2 - side * (0.04 + s.focus * 0.34); b.position.y = BROW - s.focus * 0.007; });
-
-      brows.forEach(({ b }) => { b.visible = formNow.hair.brow > 0.5; });
+      const act = (n) => (weights[n] || 0) / total;
+      face.update(dt, { focus: Math.min(1, s.focus + s.charge * 0.6), shout: Math.min(1, act('roar') * 0.9 + act('release') * 0.35), grit: act('charge') * 0.8 + act('gather') * 0.4, greet: s.greet || 0, browShown: formNow.hair.brow > 0.5, still: s.still });
       preview = damp(preview, s.preview || 0, dt, 0.05);
       hair.uniforms.uClimb.value = preview;
       hair.uniforms.uAhead.value.copy(hairBase.ahead);
@@ -371,7 +327,7 @@ export function createSaiyan(config, detail = 1) {
       body.position.x = Math.sin(time * 71) * shake; body.position.y += Math.sin(time * 83 + 1) * shake;
 
       burst = Math.max(0, burst - dt * 1.1);
-      const power = aura.update(dt, time, { speed: s.speed, charge: s.charge, burst, gather: s.gather || 0, arcs: s.arcs || 0, shape: s.shape, still: s.still, density: s.density == null ? 1 : s.density, gentle: s.gentle || s.still, px: s.px || 700 });
+      const power = aura.update(dt, time, { speed: s.speed, charge: s.charge, burst, gather: s.gather || 0, arcs: s.arcs || 0, shape: s.shape, swell: s.swell, still: s.still, density: s.density == null ? 1 : s.density, gentle: s.gentle || s.still, px: s.px || 700 });
       rimAmt.value = 0.3 + Math.min(1.2, power) * 0.6;
       moveCloth(dt, time, s, power);
       earring.rotation.set(-head.rotation.x - neck.rotation.x + drift.z * 0.5, 0, -head.rotation.z - drift.x * 0.5);

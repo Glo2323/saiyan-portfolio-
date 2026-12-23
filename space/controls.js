@@ -127,6 +127,7 @@ export function createControls({ surface, engine, isBlocked, isOverview, onActio
     b.addEventListener('pointerdown', (e) => { touch[key] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { touch[key] = false; b.classList.remove('on'); });
     b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // iPhones: no text loupe on a long press
   });
 
   return {

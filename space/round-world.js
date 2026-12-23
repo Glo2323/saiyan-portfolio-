@@ -40,9 +40,12 @@ export function getMaterials() {
     glass: new T.MeshBasicMaterial({ ...add, opacity: 0.16 }),
     halo: new T.MeshBasicMaterial({ ...add, map: pulse, opacity: 0.5, fog: false, userData: { surge: 'rail' } }),
     line: new T.MeshBasicMaterial({ ...add, map: halo, opacity: 0.3, fog: false }),
+    // materials every planet shares, and their textures: these stay when a planet is freed
+    owns: (x) => shared.has(x) || Object.values(lit).some((m) => m === x || m.emissiveMap === x),
     lit: (key) => lit[key] || (lit[key] = new T.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 1.15, emissiveMap: windowTexture(rand, ...(WINDOWS[key] || WINDOWS.default)) })),
     animate(t) { materials.beacon.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 3)); pulse.offset.x = -(t * 0.55) % 1; },
   };
+  const shared = new Set([halo, pulse, ...Object.values(materials)]);
   return materials;
 }
 export function meshes(parent, geometry, key, { shadows, skip = [] } = {}) {
@@ -58,8 +61,8 @@ export function meshes(parent, geometry, key, { shadows, skip = [] } = {}) {
     }
   }
 }
-export function siteGround(site, paint) {
-  const c = groundSheet(site, paint, 0.25), m = new T.Mesh(c.geometry, c.material);
+export function siteGround(site, paint, quality) {
+  const c = groundSheet(site, paint, 0.25, quality), m = new T.Mesh(c.geometry, c.material);
   m.receiveShadow = true;
   m.renderOrder = 1; // before other see-through layers
   return m;
@@ -194,7 +197,7 @@ export function createRoundWorld({ id, stations, places, quality, planetUniforms
   const up = new T.Vector3(0, 1, 0), v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion(), qi = new T.Quaternion(), n = new T.Vector3(), prev = new T.Vector3();
   const signs = [];
   const boards = places.map(({ station: st, index, site: s, signHeight = 116 }, i) => {
-    const b = makeBoard(st, th, i, s.color);
+    const b = makeBoard(st, th, i, s.color, quality);
     groundMatrix(s, s.board.x, s.board.z).decompose(b.group.position, b.group.quaternion, b.group.scale);
     b.group.quaternion.normalize();
     world.add(b.group);
@@ -335,6 +338,8 @@ export function createRoundWorld({ id, stations, places, quality, planetUniforms
   api.place = (dir, h, out) => { out.copy(dir).multiplyScalar(R + h).applyQuaternion(world.quaternion); out.y -= R; return out; };
   function local2(s, dir) { const x = dir.dot(s.x), z = dir.dot(s.z), a = Math.acos(Math.max(-1, Math.min(1, dir.dot(s.n)))) * R, l = Math.hypot(x, z) || 1; return { x: (x / l) * a, z: (z / l) * a }; }
   // face(i, x, z, hx, hz): hover over a point of display i's site, looking toward another one (for tests and screenshots)
+  api.world = world;
+  api.textures = [map.colour, map.mask]; // read by the ground shader
   api.debug = { world, colliders, face(i, x, z, hx, hz) { const s = boards[i].site, a = groundDir(s, x, z); w.copy(groundDir(s, hx, hz)).sub(a); hover(a, w.clone()); } };
   refresh(0);
   return api;

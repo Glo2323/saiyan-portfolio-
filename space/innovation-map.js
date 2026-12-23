@@ -67,10 +67,12 @@ export function texture(c) {
 }
 
 let map = null;
+// Phones let the map go when it is not in use; the next getMap() paints it again.
+export function releaseMap() { if (map) { map.mask.dispose(); if (map.painted) map.painted.dispose(); map = null; } }
 export function getMap(quality = 1) {
   if (map) return map;
   // colour, in plain display values; alpha fades into the planet's own map toward the edge
-  const colour = canvas(quality > 0.8 ? 4096 : 2048, (g) => {
+  const paint = () => canvas(quality > 0.8 ? 4096 : quality > 0.6 ? 2048 : 1024, (g) => {
     g.fillStyle = '#12385c'; g.fillRect(-W, -W, W * 2, W * 2);
     g.lineJoin = 'round';
     for (const [w, c] of [[46, 'rgba(24,78,108,.35)'], [22, 'rgba(38,104,126,.4)'], [8, 'rgba(84,140,146,.6)']]) { g.strokeStyle = c; g.lineWidth = w; for (const p of LAND) { path(g, p); g.stroke(); } }
@@ -109,9 +111,11 @@ export function getMap(quality = 1) {
   const data = mask.g.getImageData(0, 0, 1024, 1024).data;
   const read = (x, z, ch) => { const i = Math.round((x / W + 1) * 512), j = Math.round((z / W + 1) * 512); return i < 0 || j < 0 || i > 1023 || j > 1023 ? 0 : data[(j * 1024 + i) * 4 + ch] / 255; };
   map = {
-    colour: texture(colour.c), mask: texture(mask.c), piers: PIERS,
+    get colour() { return this.painted || (this.painted = texture(paint().c)); }, // only needed on the planet itself
+    painted: null, mask: texture(mask.c), piers: PIERS,
     land: (x, z) => read(x, z, 0) > 0.5, city: (x, z) => read(x, z, 1) > 0.6, water: (x, z) => Math.hypot(x, z) < W * 0.72 && read(x, z, 0) < 0.1,
   };
+  if (quality > 0.8) map.colour; // computers paint it up front
   return map;
 }
 export const districtAt = (x, z) => DISTRICTS.find((d) => x > d.x[0] && x < d.x[1] && z > d.z[0] && z < d.z[1]);

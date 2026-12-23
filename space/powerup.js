@@ -118,7 +118,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
         if (hit > 0.) { float go = 1. - exp(-hit * 2.2); p.xz += o * go * (7. + seed.y * 13.) * uK; p.y += (go * (1.5 + seed.x * 6.) - hit * .5) * uK + .4; k = smoothstep(0., .12, hit) * exp(-hit * 1.25) * uK * smoothstep(${REACH}., 40., d); size = 1.2 + go * 2.6; }
         else { p.xz += o * t * 3.; p.y += .2 + t * t * (3. + seed.y * 6.); k = close * smoothstep(0., .2, t) * smoothstep(1., .5, t); size = .6 + t * 1.3; }
         vec4 v = modelViewMatrix * vec4(p, 1.); float lit = uLit / (1. + d * d * .006); vC = vec4(uDust * .8 + uA * (.14 + lit * .5), k * (.3 + seed.z * .4));
-        gl_PointSize = k < .004 ? 0. : clamp(uPx * 1.5 * size * (.5 + seed.y) / max(-v.z, .1), 2., 260.); gl_Position = projectionMatrix * v; }`,
+        gl_PointSize = k < .004 ? 0. : clamp(uPx * 1.5 * size * (.5 + seed.y) / max(-v.z, .1), 2., ${quality > 0.8 ? 260 : 120}.); gl_Position = projectionMatrix * v; }`,
     fragmentShader: 'varying vec4 vC; void main(){ vec2 q = gl_PointCoord - .5; float r = length(q) * 2.; gl_FragColor = vec4(vC.rgb, vC.a * pow(max(1. - r, 0.), 1.5)); }',
   }));
   dust.frustumCulled = false;
@@ -282,6 +282,8 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     settleNow() { if (!p) return; if (!p.changed) { p.t = p.moment; change(); } finish(); },
     pulse(profile) { setColors(profile.aura.color, profile.aura.color2); wave(28, 0.35, 1.1, true); E.glow = Math.max(E.glow, 0.5); if (interior) E.origin.set(flight.pos.x, groundY(flight.pos.x, flight.pos.z), flight.pos.z); else E.origin.copy(flight.pos); audio.pulse(); },
     settled(id, profile) { fxNow = formFx(id); nowColors = [profile.aura.color, profile.aura.color2]; if (!p) setColors(...nowColors); },
+    // Shaders for everything above, made ready before the first transformation instead of during it.
+    compile: () => { quad.material = passes.flat; return renderer.compileAsync(postScene, postCam); },
     strain() { strained = true; },
     unstrain() { strained = false; },
 

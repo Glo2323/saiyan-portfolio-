@@ -3,7 +3,7 @@
 // createGlobeWorld prepares the planet in space; createInnovationPrime is the world you come out above.
 import * as T from '../vendor/three.min.js';
 import { R, SITES, LINES, groundDir, groundMatrix, railDistance, newFrame } from './innovation-layout.js';
-import { MAP_GLSL, DISTRICTS, BLOCK, districtAt, getMap } from './innovation-map.js';
+import { MAP_GLSL, DISTRICTS, BLOCK, districtAt, getMap, releaseMap } from './innovation-map.js';
 import { createBatch, splitRegions, createBlocks, sweep, box, trackMatrix, windowUv, createTrains } from './innovation-kit.js';
 import { buildSite, STREETS, random } from './innovation-cities.js';
 import { getMaterials, meshes, siteGround, createBoats, createRoundWorld } from './round-world.js';
@@ -30,6 +30,7 @@ function slice(s, name, start) {
     if (performance.now() > until) return;
   }
 }
+export function releasePrime() { shared = null; releaseMap(); }
 function build(keys, quality) { while (buildNext(keys, quality)); return shared; }
 
 // ---- railway -------------------------------------------------------------------------------
@@ -184,7 +185,7 @@ export function createInnovationPrime(id, stations, quality, planetUniforms) {
     fill({ world, animate, shadows, M }) {
       for (const s of data.sites) {
         meshes(world, s.geometry, s.key, { shadows, skip: ['jib'] });
-        world.add(siteGround(SITES[s.key], STREETS[s.key] || STREETS.default));
+        world.add(siteGround(SITES[s.key], STREETS[s.key] || STREETS.default, quality));
         if (s.live) s.live((o) => world.add(o), animate);
       }
       meshes(world, data.rail.geometry, 'rail', { shadows });

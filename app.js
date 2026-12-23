@@ -3219,7 +3219,7 @@
 
     // planets/rotations/glows remain alive in all modes (overview feels alive)
     updateOrbits(space ? Math.min(0.25, realDt) : dt);
-    if (space) { tickSpace(now, dt, realDt); requestAnimationFrame(tick); return; }
+    if (space) { if (!spaceLost) tickSpace(now, dt, realDt); requestAnimationFrame(tick); return; }
     // keep anchored character following its planet's orbit even in galaxy/transition views
     syncAnchorToPlanet();
     // opening camera approach (no-op after it settles or once the explorer departs)
@@ -3444,16 +3444,29 @@
     },
   };
 
+  // After the 3D view had to stop, say so in the 2D galaxy and leave the way back open.
+  function offerSpaceAgain() {
+    const note = document.createElement('a');
+    note.className = 'space-again';
+    note.href = window.location.pathname + '?view=3d&brief=0';
+    note.textContent = 'Showing the lighter 2D map · Try 3D again';
+    document.body.appendChild(note);
+  }
+
+  let spaceLost = false; // the browser holds the graphics context; nothing can be drawn until it returns it
   async function startSpace() {
+    if (new URLSearchParams(window.location.search).has('again')) offerSpaceAgain();
     const spaceCanvas = document.getElementById('spaceCanvas');
     const probe = document.createElement('canvas').getContext('webgl2');
     if (!spaceCanvas || !probe || new URLSearchParams(window.location.search).get('view') === '2d') return false;
     const lose = probe.getExtension('WEBGL_lose_context');
     if (lose) lose.loseContext();
-    const { createSpace, createControls, createHud } = await import('./space/index.js');
+    const { createSpace, createControls, createHud, readDevice } = await import('./space/index.js');
+    const device = readDevice();
+    if (!device.usable) { offerSpaceAgain(); return false; }
     if (document.fonts) await Promise.race([Promise.all(['700 40px Orbitron', '500 34px Inter'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(done => window.setTimeout(done, 1500))]);
     document.body.classList.add('space-3d'); // shows the canvas, so it has a size
-    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents, settings: fxSettings });
+    const engine = createSpace({ canvas: spaceCanvas, locations, characterConfig: CHARACTER_CONFIG, getStations, still: prefersReducedMotion, on: spaceEvents, settings: fxSettings, quality: device.quality });
     const layer = document.getElementById('planetTags');
     spaceHud = createHud({
       engine, locations, layer,
@@ -3491,7 +3504,23 @@
     toggleTransformPanel(true); // keep the flight view clear; expands on demand
     if (window.matchMedia('(pointer: coarse)').matches) document.getElementById('galaxyHint').textContent = 'Drag to pan · Pinch to zoom · Tap a planet to fly there';
     window.addEventListener('resize', () => { space.resize(); updateSpaceFocus(); });
-    spaceCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.location.replace(window.location.pathname + '?view=2d&brief=0'); });
+    // Phones take the graphics context away when memory runs short or the tab rests. Carry on from the same spot when it
+    // comes back; only if it never does, or keeps going, fall back to the 2D galaxy.
+    let losses = 0, giveUp = 0;
+    const toFlat = () => { window.location.replace(window.location.pathname + '?view=2d&brief=0&again=1'); };
+    const waitForContext = () => { window.clearTimeout(giveUp); if (spaceLost && !document.hidden) giveUp = window.setTimeout(toFlat, 8000); };
+    spaceCanvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      spaceLost = true;
+      losses += 1;
+      window.setTimeout(() => { losses -= 1; }, 120000);
+      if (losses > 3) { toFlat(); return; }
+      setMissionStatus('Restoring View', 'normal');
+      waitForContext();
+    });
+    document.addEventListener('visibilitychange', waitForContext);
+    spaceCanvas.addEventListener('webglcontextrestored', () => { window.clearTimeout(giveUp); spaceLost = false; space.recover(); setMissionStatus(space.state.planet ? `Exploring ${getLocation(space.state.planet.id).destLabel}` : 'Exploring Galaxy', 'normal'); });
+    device.watch();
     if (new URLSearchParams(window.location.search).has('debug')) window.saiyanSpace = space;
     updateSpaceFocus();
     updateProgressUI();

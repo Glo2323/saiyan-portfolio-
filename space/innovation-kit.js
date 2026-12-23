@@ -205,8 +205,8 @@ export function createTrains(quality) {
 }
 
 // A curved ground sheet for a city, painted on canvas: roads, plazas, building plots.
-export function groundSheet(site, paint, lift) {
-  const S = 1024, k = S / (site.radius * 2);
+export function groundSheet(site, paint, lift, quality = 1) {
+  const S = quality > 0.8 ? 1024 : 512, k = S / (site.radius * 2);
   const make = (lights) => canvasTexture(S, S, (g) => { g.translate(S / 2, S / 2); g.scale(k, k); paint(g, lights); });
   const rings = 8, seg = 56, pos = [], uv = [], idx = [], d = V(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0, 1, 0));
   q.copy(site.quat);

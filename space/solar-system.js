@@ -2,7 +2,7 @@
 // Orbital elements live on each portfolio location (app.js); this module only turns them into 3D.
 import * as T from '../vendor/three.min.js';
 import { NOISE, FULLSCREEN_VERT } from './glsl.js';
-import { MAP_GLSL, getMap } from './innovation-map.js';
+import { MAP_GLSL, getMap, releaseMap } from './innovation-map.js';
 import { createGlobeWorld } from './innovation-prime.js';
 
 export const ORBIT_SCALE = 2;      // world units per orbit-map unit
@@ -195,10 +195,17 @@ void main(){
   gl_FragColor = vec4(c * mix(.45, 1., smoothstep(.05, .3, max(c.r, c.b))), 1.);
 }`;
 
+const baked = []; // every painted texture, so they can be painted again after the graphics context was lost
 function bake(renderer, frag, uniforms, w, h, mips = true) {
   const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: mips, minFilter: mips ? T.LinearMipmapLinearFilter : T.LinearFilter, magFilter: T.LinearFilter });
   rt.texture.wrapS = T.RepeatWrapping;
   rt.texture.anisotropy = 4;
+  const draw = () => paint(renderer, rt, frag, uniforms);
+  baked.push(draw);
+  draw();
+  return rt.texture;
+}
+function paint(renderer, rt, frag, uniforms) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, blending: 0 }));
   quad.frustumCulled = false;
   const scene = new T.Scene();
@@ -209,7 +216,6 @@ function bake(renderer, frag, uniforms, w, h, mips = true) {
   renderer.setRenderTarget(prev);
   quad.geometry.dispose();
   quad.material.dispose();
-  return rt.texture;
 }
 
 export function glowTexture() {
@@ -238,7 +244,7 @@ export function orbitPoint(loc, angle, out) {
 
 export function createSolarSystem(renderer, locations, { quality = 1, getStations } = {}) {
   const scene = new T.Scene();
-  const texW = quality > 0.8 ? 2048 : 1024;
+  const texW = quality > 0.8 ? 2048 : quality > 0.6 ? 1024 : 512;
   const glow = glowTexture();
 
   // sky
@@ -287,13 +293,13 @@ export function createSolarSystem(renderer, locations, { quality = 1, getStation
 
   const sphere = new T.SphereGeometry(1, quality > 0.8 ? 96 : 64, quality > 0.8 ? 64 : 40);
   const shell = new T.SphereGeometry(1, 48, 32);
-  const region = getMap(quality).mask, deck = bake(renderer, CLOUD_DECK, {}, texW, texW / 2);
+  const region = { value: getMap(quality).mask }, deck = bake(renderer, CLOUD_DECK, {}, texW, texW / 2);
   const planets = locations.map((loc, index) => {
     const look = PLANET_LOOK[loc.id];
     const radius = loc.size * PLANET_SCALE;
     const uniforms = {
-      uMap: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 0 }, uRegion: { value: region } }, texW, texW / 2) },
-      uGlow: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 1 }, uRegion: { value: region } }, texW, texW / 2) },
+      uMap: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 0 }, uRegion: region }, texW, texW / 2) },
+      uGlow: { value: bake(renderer, SURFACE, { uKind: { value: look.kind }, uEmissive: { value: 1 }, uRegion: region }, texW, texW / 2) },
       uAmbient: { value: 0 }, uCloud: { value: cloudTex }, uCloudAmt: { value: look.cloud }, uCloudShift: { value: index * 0.17 },
       uTexel: { value: new T.Vector2(1.5 / texW, 3 / texW) }, uAtmo: { value: new T.Vector3(...hex(look.atmosphere)) },
       uCenter: { value: new T.Vector3() }, uRingN: { value: new T.Vector3(0, 1, 0) }, uRing: { value: look.ring ? 1 : 0 }, uRadius: { value: radius },
@@ -336,8 +342,14 @@ export function createSolarSystem(renderer, locations, { quality = 1, getStation
     return planet;
   });
 
+  if (quality < 0.8) releaseMap();
+
   const next = new T.Vector3();
   return {
+    repaint() {
+      region.value = getMap(quality).mask;
+      baked.forEach((draw) => draw());
+    },
     scene, planets, glow,
     byId: (id) => planets.find((p) => p.id === id),
     // Positions come from each location's current orbital angle, so they never drift from the scouter.

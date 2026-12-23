@@ -216,19 +216,19 @@ export function createFace({ config: c, toon, soft, detail = 1 }) {
   };
   for (const k in parts) parts[k].m.frustumCulled = false;
   let shape = [NaN, NaN];
-  function mouth(smile, open) { // smile 1 is the portrait's, above that the corners lift; open 0..1 is a shout
+  function mouth(smile, open) { // smile 1 is the portrait's; open 0..1 is a shout
     if (Math.abs(smile - shape[0]) + Math.abs(open - shape[1]) < 0.004) return;
     shape = [smile, open];
-    const lift = (u) => Math.max(0, smile - 1) * 0.13 * u * u, wide = mix(0.172, 0.24, Math.min(1.12, smile)) * (1 - 0.1 * open), drop = open * 0.115, set = (part, i, j, x, y, z) => part.m.geometry.attributes.position.setXYZ(i * U + j, ...at(x, y, z));
+    const wide = mix(0.172, 0.24, smile) * (1 - 0.1 * open), drop = open * 0.115, set = (part, i, j, x, y, z) => part.m.geometry.attributes.position.setXYZ(i * U + j, ...at(x, y, z));
     for (const [i, b, y, z] of around) { // the skin steps back behind the lips
       const u = b / wide, s = 1 - u * u; let deep = 0;
-      if (u < 1) deep = 0.09 * smooth(0, 0.035, OUTER_UP(u) + lift(u) + open * 0.012 * s - y) * smooth(0, 0.035, y - OUTER_LOW(u) - lift(u) + drop * s * 0.92);
+      if (u < 1) deep = 0.09 * smooth(0, 0.035, OUTER_UP(u) + open * 0.012 * s - y) * smooth(0, 0.035, y - OUTER_LOW(u) + drop * s * 0.92);
       head.array[i] = EYE_Z + (z - deep) * W;
     }
     head.needsUpdate = true;
     const surface = (x, y) => faceZ(x, clamp(y, -0.7, -0.33));
     for (let j = 0; j < U; j++) {
-      const q = (j / (U - 1)) * 2 - 1, u = Math.abs(q), x = q * wide, sad = Math.max(0, 1 - smile), corner = -0.449 - sad * 0.012 + lift(u), bow = (y) => y - sad * 0.012 * (1 - 2 * u * u) + lift(u);
+      const q = (j / (U - 1)) * 2 - 1, u = Math.abs(q), x = q * wide, sad = Math.max(0, 1 - smile), corner = -0.449 - sad * 0.012, bow = (y) => y - sad * 0.012 * (1 - 2 * u * u);
       const oy = bow(OUTER_UP(u)) + open * 0.012 * (1 - u * u), iy = bow(INNER_UP(u)) + open * 0.02 * (1 - u ** 3), ly = bow(INNER_LOW(u)) - drop * (1 - u ** 3), by = bow(OUTER_LOW(u)) - drop * (1 - u * u) * 0.92;
       const full = 1 - u ** 4, zo = surface(x, oy) + 0.004, zb = surface(x, by + drop * (1 - u * u) * 0.9) + 0.004 - open * 0.03 * (1 - u * u), zc = mix(0.17, 0.055, u ** 2.2) + (surface(x, corner) - 0.055) * smooth(0.6, 1, u);
       for (let i = 0; i < NL; i++) {
@@ -250,21 +250,21 @@ export function createFace({ config: c, toon, soft, detail = 1 }) {
   mouth(1, 0);
   return {
     group, iris, brow,
-    /* focus 0..1 pulls the brows down · shout 0..1 opens the mouth · grit 0..1 sets the teeth · greet 0..1 a warmer smile · still: reduced motion */
-    update(dt, { focus = 0, shout = 0, grit = 0, greet = 0, browShown = true, still = false }) {
+    /* focus 0..1 pulls the brows down · shout 0..1 opens the mouth · grit 0..1 sets the teeth · still: reduced motion */
+    update(dt, { focus = 0, shout = 0, grit = 0, browShown = true, still = false }) {
       const rnd = Math.random;
       if (!still && (wait -= dt) <= 0) { blink = 1; wait = rnd() < 0.18 ? 0.22 : 2.2 + rnd() * 3.8; }
       blink = Math.max(0, blink - dt / 0.17);
       if ((gazeWait -= dt) <= 0) { gazeWait = 0.9 + rnd() * 2.8; const off = rnd() < 0.55 ? 0 : 1; gaze.tx = still ? 0 : (rnd() - 0.5) * 0.24 * off; gaze.ty = still ? 0 : (rnd() - 0.5) * 0.12 * off; }
       gaze.x = damp(gaze.x, gaze.tx * (1 - focus), dt, 0.045); gaze.y = damp(gaze.y, gaze.ty * (1 - focus), dt, 0.045);
-      squint = damp(squint, Math.max(focus * 0.55, grit * 0.5, greet * 0.18) - shout * 0.35, dt, 0.12);
+      squint = damp(squint, Math.max(focus * 0.55, grit * 0.5) - shout * 0.35, dt, 0.12);
       const shut = still ? 0 : Math.sin(Math.min(1, blink) * Math.PI) ** 0.7;
       for (const e of eyes) {
         e.look.rotation.set(-gaze.y, gaze.x - e.s * 0.2, 0, 'YXZ');
         e.up.rotation.x = -mix(mix(0.41, 0.23, clamp(squint)) + 0.12 * clamp(-squint), -0.17, shut); e.low.rotation.x = mix(0.24, 0.12, clamp(squint));
       }
-      for (const { b, s, y } of brows) { b.visible = browShown; b.rotation.z = s * (focus * 0.3 + shout * 0.12 - greet * 0.07); b.position.y = y - (focus * 0.028 + grit * 0.01 - greet * 0.016) * W; }
-      smile = damp(smile, clamp(1 + greet * 0.3 - focus * 0.45 - grit * 0.35 - shout * 0.35, 0.2, 1.3), dt, 0.14); open = damp(open, shout, dt, 0.09);
+      for (const { b, s, y } of brows) { b.visible = browShown; b.rotation.z = s * (focus * 0.3 + shout * 0.12); b.position.y = y - (focus * 0.028 + grit * 0.01) * W; }
+      smile = damp(smile, clamp(1 - focus * 0.45 - grit * 0.35 - shout * 0.35, 0.2, 1), dt, 0.14); open = damp(open, shout, dt, 0.09);
       mouth(smile, open);
     },
   };

@@ -694,7 +694,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       pose.charge = (pose.charge || 0) + charge * rest;
       saiyan.update(dt, S.time, pose, {
         ...avatar, ...show, vel: flight.vel, px: renderer.domElement.height, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, show.charge), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
-        look: clamp(wrapAngle(flight.aimYaw - flight.yaw) + show.glance, -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
+        look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
       });
 
       chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, ground: S.interior ? flight.pos.y - S.interior.floorAt(flight.pos.x, flight.pos.z) : Infinity, shoulder: S.phase === 'inside' && S.board && !S.tour ? 2.7 * Math.min(1, camera.aspect / 1.3) ** 2 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });

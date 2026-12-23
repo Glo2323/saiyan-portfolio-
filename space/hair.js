@@ -24,7 +24,7 @@ const ROWS = [{ from: 0, to: 21, boxes: 7 }, { from: 21, to: 42, boxes: 7 }, { f
 const direction = (lat, turn, s) => new T.Vector3(s * Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.sin(turn * RAD), Math.cos(lat * RAD) * Math.cos(turn * RAD));
 const polarOf = (d) => Math.acos(clamp(d.y, -1, 1)) / RAD, azimuthOf = (d) => Math.atan2(Math.abs(d.x), d.z) / RAD;
 // How far down the hair grows, by direction: high over the forehead, past the temples, low at the neck.
-const hairline = (az) => mix(mix(47, 84, smooth(28, 74, az)), 128, smooth(98, 145, az));
+const hairline = (az) => mix(mix(40, 84, smooth(26, 70, az)), 128, smooth(98, 145, az));
 const onScalp = (d, off = 0) => new T.Vector3(d.x * (HEAD.x + off), d.y * (HEAD.y + off) + HEAD.up, d.z * (HEAD.z + off));
 for (const r of ROWS) {
   const lat = (r.from + r.to) / 2, inside = [];
@@ -39,7 +39,7 @@ function layout() {
     list.push({ id, dir, side: s, lat, turn, root: onScalp(dir), seed: hash(id + 1), delay: hash(id + 40), size: 0.92 + hash(id + 80) * 0.16, ...extra });
   };
   for (const s of [-1, 1]) ROWS.forEach((r, row) => {
-    for (let i = 0; i < r.boxes; i++) add(mix(r.from, r.to, 0.55) + (hash(i + row * 9 + s) - 0.5) * 4, mix(r.start, r.end, (i + 0.5) / r.boxes) + (hash(i * 3 + row + s) - 0.5) * 4, s, { row, box: i, len: 0.2 + hash(i * 7 + row * 5 + s * 3) * 0.045 - [0, 0.012, 0.03, 0.055][row] + (row === 0 && i === 0 ? 0.012 : 0), extra: false });
+    for (let i = 0; i < r.boxes; i++) add(mix(r.from, r.to, row ? 0.55 : 0.34) + (hash(i + row * 9 + s) - 0.5) * 4, mix(r.start, r.end, (i + 0.5) / r.boxes) + (hash(i * 3 + row + s) - 0.5) * 4, s, { row, box: i, len: 0.2 + hash(i * 7 + row * 5 + s * 3) * 0.045 - [0, 0.012, 0.03, 0.055][row] + (row === 0 && i === 0 ? 0.012 : 0), extra: false });
   });
   const main = list.length;
   // more of the same at the back, grown only by Super Saiyan 3
@@ -76,7 +76,7 @@ function hanging(list) {
   const all = list.map((t) => {
     // comb: away from the part and down, close to the scalp
     const seg = t.len / (N - 1), front = t.row === 0 && t.box === 0, comb = new T.Vector3(t.side * (front ? 0.6 : mix(1, -0.12 + t.row * 0.06, smooth(95, 150, t.turn))), -0.15, t.dir.z * (t.dir.z > 0 ? 0.35 : 0.8));
-    const out = comb.addScaledVector(t.dir, -comb.dot(t.dir)).normalize().addScaledVector(t.dir, front ? 0.4 : 0.24 + t.row * 0.03).normalize();
+    const out = comb.addScaledVector(t.dir, -comb.dot(t.dir)).normalize().addScaledVector(t.dir, front ? 1.8 : [1.3, 0.75, 0.33, 0.33][t.row]).normalize();
     return Array.from({ length: N }, (_, i) => t.root.clone().addScaledVector(out, seg * i));
   });
   for (let k = 0; k < 150; k++) {
@@ -85,7 +85,7 @@ function hanging(list) {
       for (let i = 2; i < N; i++) {
         const p = pts[i];
         p.y -= 0.0021;
-        if (p.z > 0.02) { p.x += t.side * (Math.abs(p.x) < (front ? 0.044 : 0.074 + t.box * 0.02) ? 0.0022 : 0); if (!front) p.z -= 0.0007; }
+        if (p.z > 0.02) { p.x += t.side * (Math.abs(p.x) < (front ? 0.079 : 0.08 + t.box * 0.016) ? 0.0022 : 0); if (!front) p.z -= 0.0007; }
         p.x += (pts[i - 1].x * 2 - pts[i - 2].x - p.x) * 0.06; p.y += (pts[i - 1].y * 2 - pts[i - 2].y - p.y) * 0.06; p.z += (pts[i - 1].z * 2 - pts[i - 2].z - p.z) * 0.06;
         push(p, pad);
       }
@@ -245,7 +245,7 @@ export function createHair({ skin, detail = 1 }) {
 
   const api = {
     uniforms, geometry, scalp: scalp(), nodes: pos, count: main,
-    burst() { kick = 1; },
+    burst(k = 1) { kick = Math.max(kick, k); },
     // Build a form's shape ahead of time, so reaching it never costs a frame.
     prepare(form) { shapeFor(form); },
     /* head: the head object (world matrix up to date) · carrier: where the body is · form: the shape to hold · coming: the form being built up to, if any
@@ -378,7 +378,7 @@ export function createHair({ skin, detail = 1 }) {
         float seg = length(a2 - a1.xyz), R = ${RADIUS} * uThick * n0.w;
         // the ends are curled over into a small knot
         if (t > curl) { float ph = (t - curl) / (1. - curl) * mix(4.7, .7, uTip), cr = R * (mix(.5, 1.3, uTip) + .3 * a1.w), ca = a1.w * 6.283; vec3 D = A * cos(ca) + B * sin(ca), S = cross(F, D); P += cr * (F * sin(ph) + D * (1. - cos(ph))); vec3 F2 = F * cos(ph) + D * sin(ph), D2 = D * cos(ph) - F * sin(ph); A = D2 * cos(ca) - S * sin(ca); F = F2; B = cross(F, A); }
-        float turn = (tc + (t - tc) * .7) * uTurns * 6.2832 + a1.w * 6.2832, thin = mix(mix(1., .7, smoothstep(.55, 1., t)), 1. - .62 * smoothstep(.35, 1., t), uTip) * sqrt(max(1. - pow(max(t - .9, 0.) * 10., 3.), 0.)) * (1. + .55 * pow(max(1. - t * 11., 0.), 2.));
+        float turn = (tc + (t - tc) * .7) * uTurns * 6.2832 + a1.w * 6.2832, thin = mix(mix(1., .7, smoothstep(.55, 1., t)), 1. - .62 * smoothstep(.35, 1., t), uTip) * sqrt(max(1. - pow(max(t - .9, 0.) * 10., 3.), 0.)) * (1. + .55 * pow(max(1. - t * 11., 0.), 2.)) * sqrt(max(1. - pow(max(1. - t * 20., 0.), 3.), 0.));
         R *= thin * (.96 + .07 * sin(t * 23. + a1.w * 40.));
         vec3 e1 = A * cos(turn) + B * sin(turn), e2 = B * cos(turn) - A * sin(turn);
         float rr = ${LOBE} * abs(lk.x) + sqrt(${(STRAND * STRAND).toFixed(5)} - ${(LOBE * LOBE).toFixed(5)} * lk.y * lk.y);

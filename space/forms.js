@@ -57,3 +57,24 @@ export const FORM_FX = {
   },
 };
 export const formFx = (id) => FORM_FX[id] || FORM_FX.base;
+
+// Charging up by hand strengthens the form you are in and never changes it: the same aura, taller and wilder. The base
+// form has no aura of its own at rest, so it gets a white one to build, and its twists lift and float with it.
+const BY_HAND = {
+  base: {
+    tier: 0.4, pose: ['charge', 'roar', 'release'], hair: { ...FORM_FX.god.hair, rise: 0.8, bounce: 0.16, rate: 3 }, light: 0.8, shake: 0.42, calm: 0, haze: 0,
+    aura: { height: 1.1, width: 1, speed: 1.6, detail: 2, jag: 0.55, body: 0.45, swirl: 0, power: 0.35, motes: 60, moteSpeed: 1.2, moteSize: 1, pulse: 0.55, beat: 1.5 },
+  },
+};
+const handled = new Map();
+export function chargeFx(id) {
+  if (!handled.has(id)) {
+    const fx = { ...formFx(id), ...BY_HAND[id] }, a = fx.aura;
+    handled.set(id, {
+      ...fx, hair: BY_HAND[id] ? fx.hair : null, arcs: Math.max(fx.arcs, fx.calm > 0.6 ? 0.12 : 0.5), implode: 0,
+      aura: { ...a, height: a.height * 1.08, speed: a.speed * 1.3, motes: a.motes + 40, moteSpeed: a.moteSpeed * 1.3, pulse: a.pulse + 0.25 },
+      cam: { from: 1.25, to: 0.35, high: -0.12, dist: [5.4, 4, 4] },
+    });
+  }
+  return handled.get(id);
+}

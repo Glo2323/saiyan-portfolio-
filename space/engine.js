@@ -643,9 +643,14 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     update(rawDt, input, avatar) {
       if (loading) pump(S.phase === 'entering' && S.veil > 0.95 ? 22 : 5);
       const real = Math.min(rawDt, 0.1);
-      power.advance(real, input);
+      // the charge-up button works wherever the character can be seen; hands-on, they stop and hover for it unless you keep flying
+      const seen = !api.busy && S.ov === 0 && S.ovTarget === 0, idle = input.thrust < 0.1 && !input.boost && Math.abs(input.climb) < 0.1;
+      if (input.charge && S.arriving > 0) S.arriving = 0;
+      const steady = seen && idle && !S.auto && !S.tour;
+      power.advance(real, input, steady, seen);
       const dt = real * power.slow; // a beat of slow motion as the form changes
       if (power.locked) input = Object.assign(held, noInput, { brake: flight.speed > 0.5 ? 1 : 0 });
+      else if (power.charging && steady && flight.speed > 0.5) input = Object.assign(held, noInput, { turn: input.turn, brake: 1 });
       S.frameDt = Math.max(dt, 1e-4);
       S.time += dt;
       const calm = still();
@@ -689,7 +694,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       pose.charge = (pose.charge || 0) + charge * rest;
       saiyan.update(dt, S.time, pose, {
         ...avatar, ...show, vel: flight.vel, px: renderer.domElement.height, still: calm, speed: Math.max(sN * 0.55, bN), charge: Math.max(charge, show.charge), bank: flight.bank, turn: clamp(-flight.turnRate * 0.4, -0.5, 0.5),
-        look: clamp(wrapAngle(flight.aimYaw - flight.yaw), -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
+        look: clamp(wrapAngle(flight.aimYaw - flight.yaw) + show.glance, -0.9, 0.9) * (1 - sN), focus: Math.max(charge, sN * 0.6, hold),
       });
 
       chase.update(dt, flight, S.interior ? interiorObstruct : spaceObstruct, { still: calm, soft: !!S.interior, ground: S.interior ? flight.pos.y - S.interior.floorAt(flight.pos.x, flight.pos.z) : Infinity, shoulder: S.phase === 'inside' && S.board && !S.tour ? 2.7 * Math.min(1, camera.aspect / 1.3) ** 2 * (1 - flight.speedN) : 0, cine: S.phase === 'space' && S.near ? smooth(2.6, 1.4, S.nearRadii) : 0 });

@@ -133,7 +133,7 @@
   // Character configuration (easy to modify/customize later). Avoid hardcoded appearance values elsewhere.
   const CHARACTER_CONFIG = {
     skinTone: '#7d5138',      // medium brown
-    skinHighlight: '#a5714e',
+    skinHighlight: '#a06d50',
     skinShadow: '#573525',
     lip: '#9c5f50',
     eyeColor: '#4a2f1b',      // dark brown eyes
@@ -1819,6 +1819,16 @@
       character.classList.remove('transforming');
     }
 
+    // The charge-up button: everything rises with the energy gathered
+    const gathered = charging.level;
+    if (gathered > 0) {
+      tEnergy += gathered * 0.7;
+      tLift += gathered * 0.3;
+      tFlow += gathered * 0.1;
+      tLight += gathered * 0.5;
+      tEye += gathered * 0.5;
+    }
+
     // SSJ2 identity: aggressive electrical energy feel via stronger light/energy targets (bolts rendered separately)
     const ssj2Intensity = state.selectedFormId === 'ssj2' ? clamp(0.35 + tEnergy * 0.35 + speed * 0.25 + (inSeq ? 0.25 : 0), 0, 1) : 0;
     if (ssj2Intensity > 0) {
@@ -1883,8 +1893,8 @@
       st.setProperty('--avatar-light', clamp(av.light + surge * 0.12, 0.12, 1).toFixed(4));
     } else {
       // ensure form profile aura values apply (in case overridden previously)
-      if (aura.scale != null) st.setProperty('--aura-scale', String(aura.scale));
-      if (aura.opacity != null) st.setProperty('--aura-opacity', String(aura.opacity));
+      if (aura.scale != null) st.setProperty('--aura-scale', gathered ? (Math.max(aura.scale, 0.8 * gathered) * (1 + gathered * 0.3)).toFixed(3) : String(aura.scale));
+      if (aura.opacity != null) st.setProperty('--aura-opacity', gathered ? Math.min(0.95, aura.opacity + gathered * 0.45).toFixed(3) : String(aura.opacity));
     }
 
     // SSJ2: sharp, brief, random lightning arcs around the aura (authentic electrical discharge)
@@ -3113,6 +3123,7 @@
   function openBrief(opts = {}) {
     if (!welcomeOverlay || briefOpen) return;
     briefOpen = true;
+    if (space) space.power.meet(3600);
     briefAutoStarted = !!opts.auto;
     const active = document.activeElement;
     briefReturnFocus = active && active !== document.body && active !== document.documentElement && appRoot && appRoot.contains(active)
@@ -3134,6 +3145,7 @@
     if (!welcomeOverlay || !briefOpen) return;
     const firstTime = briefAutoStarted;
     briefOpen = false;
+    if (space) space.power.meet(2.6);
     briefAutoStarted = false;
     clearBriefTimers();
     welcomeOverlay.classList.remove('open');
@@ -3236,6 +3248,7 @@
     }
 
     // avatar dynamics: idle, flight/takeoff/landing, expressions, hair physics, lighting
+    chargeFlat(dt);
     updateAvatar(now, dt);
 
     updateCharacterTransform();
@@ -3290,6 +3303,9 @@
   // Steps of a transformation, reported by the 3D director.
   function onPower(step, id) {
     const name = getForm(id).name;
+    // the charge-up button: announced only once it is full
+    if (step === 'full') { showCaption('Maximum Power', 'Let go to release it', false); return; }
+    if (step === 'unleash' || step === 'ease') { if (!space.power.running) powerCaption.classList.remove('on'); return; }
     if (step === 'start') {
       state.transformSeq = { from: state.selectedFormId, to: id, directed: true };
       document.body.classList.toggle('powering', space.power.locked);
@@ -3306,6 +3322,69 @@
       powerCaption.disabled = true;
       if (step !== 'control' && !state.traveling) setMissionStatus(space.insideId ? `Exploring ${getLocation(space.insideId).destLabel}` : 'Exploring Galaxy', 'normal');
     }
+  }
+
+  // ---- charge-up button -------------------------------------------------------------------
+  // Hold it (touch, mouse, F, or Space and Enter on the focused button) and the aura builds; let go and the energy bursts
+  // outwards. The 3D director owns the level there; the 2D map keeps its own.
+  const chargeButton = document.getElementById('chargeButton');
+  const chargeText = document.getElementById('chargeText');
+  const charging = { by: new Set(), level: 0, shown: -1, timer: 0 };
+  const holdCharge = (source, on) => {
+    if (on) charging.by.add(source); else charging.by.delete(source);
+    chargeButton.classList.toggle('on', charging.by.size > 0);
+    chargeButton.setAttribute('aria-pressed', String(charging.by.size > 0));
+  };
+  function dropCharge() { window.clearTimeout(charging.timer); charging.by.clear(); holdCharge('', false); }
+  function initCharge() {
+    let finger = null;
+    chargeButton.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || finger !== null) return;
+      finger = e.pointerId;
+      try { chargeButton.setPointerCapture(finger); } catch (_) {}
+      holdCharge('pointer', true);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      chargeButton.addEventListener(type, (e) => { if (e.pointerId === finger) { finger = null; holdCharge('pointer', false); } });
+    }
+    chargeButton.addEventListener('contextmenu', (e) => e.preventDefault());
+    chargeButton.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // no text loupe on a long press
+    const press = (e) => e.key === ' ' || e.key === 'Enter';
+    chargeButton.addEventListener('keydown', (e) => { if (press(e)) { e.preventDefault(); holdCharge('focus', true); } });
+    chargeButton.addEventListener('keyup', (e) => { if (press(e)) { e.preventDefault(); holdCharge('focus', false); } });
+    chargeButton.addEventListener('blur', () => holdCharge('focus', false));
+    // Voice and switch control can only click: charge all the way up, then let go.
+    chargeButton.addEventListener('click', (e) => {
+      if (e.detail > 0) return;
+      window.clearTimeout(charging.timer);
+      holdCharge('click', true);
+      charging.timer = window.setTimeout(() => holdCharge('click', false), 3800);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyF' || e.ctrlKey || e.metaKey || e.altKey || briefOpen) return;
+      if (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      holdCharge('key', true);
+    });
+    document.addEventListener('keyup', (e) => { if (e.code === 'KeyF') holdCharge('key', false); });
+    window.addEventListener('blur', () => { finger = null; dropCharge(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { finger = null; dropCharge(); } });
+  }
+  const chargeHeld = () => charging.by.size > 0 && state.mode === 'explore' && !briefOpen;
+  // The 2D map: the level, and the burst when it is let go.
+  function chargeFlat(dt) {
+    const held = chargeHeld(), before = charging.level;
+    charging.level = held ? Math.min(1, before + dt / 3.2) : damp(before, 0, dt, 0.3);
+    if (charging.held && !held && before > 0.2) triggerEnergyBurst();
+    charging.held = held;
+    showCharge(charging.level);
+  }
+  function showCharge(level) {
+    if (Math.abs(level - charging.shown) < 0.004 && level !== 1 && level !== 0) return;
+    if (level === charging.shown) return;
+    charging.shown = level;
+    chargeButton.style.setProperty('--charge', level.toFixed(3));
+    chargeButton.classList.toggle('full', level === 1);
+    chargeText.textContent = level < 0.02 ? 'Charge' : level === 1 ? 'MAX' : `${Math.round(level * 100)}%`;
   }
 
   let spaceAvatarClock = 0;
@@ -3334,7 +3413,11 @@
 
     const av = state.avatar;
     const profile = getFormProfile(state.selectedFormId);
-    space.update(realDt, spaceControls.read(), {
+    charging.level = space.power.gathered;
+    showCharge(charging.level);
+    const input = spaceControls.read();
+    input.charge = chargeHeld();
+    space.update(realDt, input, {
       hairLift: av.lift, hairFlow: Math.max(av.flow, space.flight.speedN * 0.5 + space.flight.boostN * 0.6),
       auraOpacity: profile.aura.opacity, auraScale: profile.aura.scale,
       arcs: ELECTRIC_FORMS[state.selectedFormId] || 0,
@@ -3352,6 +3435,7 @@
     const open = infoPanel.classList.contains('open');
     const left = wide ? navPanel.offsetLeft + navPanel.offsetWidth : 0;
     const right = wide && open ? infoPanel.offsetLeft : w;
+    viewport.style.setProperty('--taken-right', `${w - right}px`);
     viewport.style.setProperty('--focus-x', `${Math.round((left + right) / 2 - w / 2)}px`);
     space.setFocus((left + right) / 2, !wide && open ? Math.max(90, infoPanel.offsetTop / 2) : h * (h < 380 && state.mode === 'explore' ? 0.34 : 0.5));
   }
@@ -3498,6 +3582,7 @@
     state.targetLocationId = null;
     state.visited.clear();
     space.start('about');
+    if (fxSettings.cinema || prefersReducedMotion()) space.power.meet(4, true); // open on the character's face
     space.applyForm(getFormProfile(state.selectedFormId), state.selectedFormId);
     initFxSettings();
     powerCaption.addEventListener('click', () => { powerCaption.blur(); space.power.cancel(); });
@@ -3702,6 +3787,7 @@
   renderIslands();
   renderTransformPanel();
   renderCommandActions();
+  initCharge();
   sizeScouterRadar();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeScouterRadar);
   initTransformPanelInteractions();

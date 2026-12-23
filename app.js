@@ -3123,7 +3123,6 @@
   function openBrief(opts = {}) {
     if (!welcomeOverlay || briefOpen) return;
     briefOpen = true;
-    if (space) space.power.meet(3600);
     briefAutoStarted = !!opts.auto;
     const active = document.activeElement;
     briefReturnFocus = active && active !== document.body && active !== document.documentElement && appRoot && appRoot.contains(active)
@@ -3145,7 +3144,6 @@
     if (!welcomeOverlay || !briefOpen) return;
     const firstTime = briefAutoStarted;
     briefOpen = false;
-    if (space) space.power.meet(2.6);
     briefAutoStarted = false;
     clearBriefTimers();
     welcomeOverlay.classList.remove('open');
@@ -3582,9 +3580,9 @@
     state.targetLocationId = null;
     state.visited.clear();
     space.start('about');
-    if (fxSettings.cinema || prefersReducedMotion()) space.power.meet(4, true); // open on the character's face
     space.applyForm(getFormProfile(state.selectedFormId), state.selectedFormId);
     initFxSettings();
+    window.setTimeout(() => space.audio.prepare(), 600); // so the charge-up button is heard on the first press
     powerCaption.addEventListener('click', () => { powerCaption.blur(); space.power.cancel(); });
     toggleTransformPanel(true); // keep the flight view clear; expands on demand
     if (window.matchMedia('(pointer: coarse)').matches) document.getElementById('galaxyHint').textContent = 'Drag to pan · Pinch to zoom · Tap a planet to fly there';

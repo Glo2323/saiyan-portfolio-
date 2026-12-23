@@ -4,7 +4,7 @@
 //
 // Voices: a sub rumble, a pulsing "charge" roar that climbs with the build-up, electrical crackle, a layered burst at the
 // moment of change, a continuous aura hum, and the planet's own low rumble when the ground is near. The charge-up button
-// has its own open-ended roar that follows the energy gathered, and a burst when it is let go.
+// plays the Saiyan recording (HELD) for as long as it is held, following the energy gathered, and again when it is let go.
 export const VOICE = {
   //      charge roar: start/end pitch, wave, pulse rate from/to, filter from/to | burst: sub pitch, length, brightness | hum: pitches, filter, pulse, level
   ssj:  { charge: { f: [70, 210], wave: 'sawtooth', beat: [5, 13], cut: [260, 2100], air: 0.55, shimmer: 0 }, burst: { sub: 105, len: 1.7, bright: 5200, hits: 1 }, hum: { f: [98, 147], cut: 620, beat: 6.5, level: 0.5, air: 0.5 }, crackle: 0, room: 0.3 },
@@ -22,7 +22,10 @@ const divine = { file: 'saiyan-god.mp3', hit: 0.805, gain: 2.2, rest: 1 };
 const instinct = { file: 'ultra-instinct.mp3', hit: 1.395, gain: 2, rest: 1 };
 export const RECORDED = { ssj: saiyan, ssj2: saiyan, ssj3: saiyan, god: divine, blue: divine, ui: instinct };
 
-// The charge-up button in the base form, which has no voice of its own.
+// The charge-up button uses the Saiyan recording in every form: its burst lights the aura, then the steady roar after it
+// repeats while the button is held. loop: the seconds that repeat; blend: how long the end melts into the start.
+export const HELD = { ...saiyan, loop: [1.9, 5.6], blend: 0.35 };
+// The same button without the recording, in the base form, which has no voice of its own.
 const HAND = { charge: { f: [62, 185], wave: 'sawtooth', beat: [4, 12], cut: [240, 1900], air: 0.6, shimmer: 0 }, burst: { sub: 98, len: 1.5, bright: 4600 }, room: 0.35, crackle: 0.3 };
 
 let noiseCache = null;
@@ -32,6 +35,18 @@ function noiseBuffer(ctx) {
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   noiseCache = { rate: ctx.sampleRate, buffer };
   return buffer;
+}
+
+// A copy of a recording whose loop has no seam: just before it jumps back it has already faded into what comes next.
+function endless(ctx, buffer, { loop: [from, to], blend }) {
+  const rate = buffer.sampleRate, a = Math.round(from * rate), b = Math.min(Math.round(to * rate), buffer.length), n = Math.round(blend * rate);
+  const copy = ctx.createBuffer(buffer.numberOfChannels, b, rate);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const s = buffer.getChannelData(c), d = copy.getChannelData(c);
+    d.set(s.subarray(0, b));
+    for (let i = 0; i < n; i++) { const k = (i / n) * Math.PI * 0.5; d[b - n + i] = s[b - n + i] * Math.cos(k) + s[a - n + i] * Math.sin(k); }
+  }
+  return copy;
 }
 
 // Builds the sounds in any audio context, so they can be rendered offline and measured as well as played.
@@ -140,7 +155,30 @@ export function createSynth(ctx, out) {
       nodes.push(osc('sine', H.beat * 0.37, gain(H.cut * 0.5, air.frequency), t));
       return { bus, nodes, level: H.level * 0.2 };
     },
-    // Holding the charge-up button: a roar with no fixed end. set(level) moves it between quiet and full, 0..1.
+    // Holding the charge-up button: the recording's burst, then its roar without end. set(level) moves it between quiet and
+    // full, 0..1: louder, brighter and a little higher.
+    roar(id, buffer, t, { ground = 0, tier = 0.5 } = {}) {
+      const V = VOICE[id] || HAND, bus = gain(1, dry), nodes = [], moves = [];
+      const lift = (param, from, to) => { param.setValueAtTime(from, t); moves.push([param, from, to]); };
+      const swell = gain(0, bus), cut = filter('lowpass', 3200, 0.5, swell), light = gain(0.3, cut), n = ctx.createBufferSource();
+      n.buffer = buffer; n.loop = true; n.loopStart = HELD.loop[0]; n.loopEnd = buffer.duration;
+      n.connect(light); n.start(t, HELD.hit); nodes.push(n);
+      light.gain.setValueAtTime(0.3, t + 0.9); light.gain.linearRampToValueAtTime(1, t + 2); // the burst is far louder than the roar
+      lift(swell.gain, HELD.gain, HELD.gain * 4); lift(cut.frequency, 3200, 12000); lift(n.playbackRate, 0.94, 1.12);
+      if (ground > 0.05) { const g = gain(0, bus), f = filter('lowpass', 110, 1.2, g); lift(g.gain, 0.02, 1.1 * ground * (0.4 + tier)); nodes.push(noise(f, t, 0, 0.5)); }
+      return { bus, nodes, crackle: V.crackle, set(k, at) { for (const [param, a, b] of moves) param.setTargetAtTime(a + (b - a) * k, at, 0.07); } };
+    },
+    // Letting go: the recording's burst, a little deeper, as strong as what was gathered.
+    blast(id, buffer, t, k, { ground = 0, tier = 0.5 } = {}) {
+      const V = VOICE[id] || HAND, bus = gain(1, dry), g = gain(0, bus), n = ctx.createBufferSource(), full = HELD.gain * (0.4 + k * 0.8), end = t + 1.1 + k * 1.3;
+      g.connect(gain((V.room || 0.3) * 0.6, verb));
+      g.gain.setValueAtTime(full, t); g.gain.setValueAtTime(full, t + 0.35 + k * 0.35); g.gain.linearRampToValueAtTime(0, end);
+      n.buffer = buffer; n.playbackRate.value = 0.9; n.connect(g); n.start(t, HELD.hit); n.stop(end);
+      if (V.crackle && k > 0.6) crackle(bus, t + 0.1, t + 0.9, V.crackle * 0.6, 0.8);
+      rumble(bus, t, ground * k, tier);
+      return { bus, end: t + 5 };
+    },
+    // The same two, built from oscillators and noise, for when there is no recording.
     hold(id, t, { ground = 0, tier = 0.5 } = {}) {
       const V = VOICE[id] || HAND, C = V.charge, bus = gain(0, dry), nodes = [], moves = [];
       bus.connect(gain((V.room || 0.3) * 0.5, verb));
@@ -156,7 +194,6 @@ export function createSynth(ctx, out) {
       bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(0.62, t + 0.18);
       return { bus, nodes, crackle: V.crackle, set(k, at) { for (const [param, a, b] of moves) param.setTargetAtTime(a + (b - a) * k, at, 0.07); } };
     },
-    // Letting go: the same kind of blast as a transformation, as strong as what was gathered.
     unleash(id, t, k, { ground = 0, tier = 0.5 } = {}) {
       const V = VOICE[id] || HAND, bus = gain(0.5 + k * 0.9, dry); bus.connect(gain(V.room || 0.3, verb));
       this.boom(t, 0.4 + k * 0.6, { ...V.burst, len: V.burst.len * (0.55 + k * 0.45), bright: V.burst.bright * (0.5 + k * 0.5) }, bus);
@@ -191,14 +228,14 @@ export function createAudio(settings) {
     return true;
   }
   const now = () => ctx.currentTime + 0.012;
-  // Recordings are fetched the first time a form that uses them starts to build, and kept.
+  // Recordings are fetched the first time a form that uses them starts to build, and kept. The charge-up button answers at
+  // once, so its recording is fetched ahead by prepare(), before a click has allowed any sound; an offline context decodes it.
   const files = new Map(); // name -> { buffer, ready }
-  function recording(id) {
-    const R = RECORDED[id];
+  function recording(R) {
     if (!R) return null;
     if (!files.has(R.file)) {
       const f = { buffer: null };
-      f.ready = fetch(new URL(`../assets/audio/${R.file}`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && ctx.decodeAudioData(b)).then((b) => { f.buffer = b; }).catch(() => {});
+      f.ready = fetch(new URL(`../assets/audio/${R.file}`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && (ctx || new OfflineAudioContext(2, 1, 48000)).decodeAudioData(b)).then((b) => { f.buffer = b; }).catch(() => { files.delete(R.file); });
       files.set(R.file, f);
     }
     return files.get(R.file);
@@ -213,17 +250,18 @@ export function createAudio(settings) {
   function quiet(time) { drop(rise, time); drop(lead, time); drop(held, time); rise = lead = held = null; } // whatever is building up
   const api = {
     get context() { return ctx; },
+    prepare() { if (settings.sound) recording(HELD); },
     charge(id, dur, env) {
       if (!ready()) return;
       quiet(0.1); drop(shot, 0.6); shot = null;
       if (aura) aura.bus.gain.linearRampToValueAtTime(aura.level * 0.4, now() + 0.4);
-      const at = now() + Math.max(dur, 0.1), mine = rise = synth.charge(id, now(), Math.max(dur, 0.1), env), rec = recording(id);
+      const at = now() + Math.max(dur, 0.1), mine = rise = synth.charge(id, now(), Math.max(dur, 0.1), env), rec = recording(RECORDED[id]);
       if (rec) rec.ready.then(() => { if (rec.buffer && rise === mine && at - ctx.currentTime > 0.05) lead = synth.lead(id, rec.buffer, at); });
     },
     burst(id, env) {
       if (!ready()) return;
       quiet(0.3); drop(shot, 0.3);
-      const rec = recording(id), b = shot = rec && rec.buffer ? synth.recorded(id, rec.buffer, now(), env) : synth.burst(id, now(), env);
+      const rec = recording(RECORDED[id]), b = shot = rec && rec.buffer ? synth.recorded(id, rec.buffer, now(), env) : synth.burst(id, now(), env);
       window.setTimeout(() => b.bus.disconnect(), 6500);
     },
     // the charge-up button: held, building, let go (k: how much had been gathered, 0 for a quiet end)
@@ -231,7 +269,14 @@ export function createAudio(settings) {
       if (!ready()) return;
       quiet(0.1);
       if (aura) aura.bus.gain.setTargetAtTime(aura.level * 0.5, now(), 0.12);
-      held = synth.hold(id, now(), env); held.id = id; step = 0;
+      const rec = recording(HELD), begin = () => {
+        if (rec.buffer && !rec.endless) rec.endless = endless(ctx, rec.buffer, HELD);
+        held = rec.buffer ? synth.roar(id, rec.endless, now(), env) : synth.hold(id, now(), env);
+        held.id = id; held.rec = rec.buffer; step = 0;
+      };
+      if (rec.buffer) { begin(); return; }
+      const mine = held = { id, bus: ctx.createGain(), set() {} }; // still loading: give it a moment before synthesising
+      Promise.race([rec.ready, new Promise((r) => { window.setTimeout(r, 250); })]).then(() => { if (held === mine) begin(); });
     },
     strength(k) {
       if (!held || ctx.currentTime < step) return;
@@ -241,12 +286,12 @@ export function createAudio(settings) {
     },
     letGo(k, env) {
       if (!held) return;
-      const id = held.id;
+      const { id, rec } = held;
       quiet(k ? 0.12 : 0.3);
       if (aura) aura.bus.gain.setTargetAtTime(aura.level, now(), 0.5);
       if (!k || !ready()) return;
       drop(shot, 0.4);
-      const b = shot = synth.unleash(id, now(), k, env);
+      const b = shot = rec ? synth.blast(id, rec, now(), k, env) : synth.unleash(id, now(), k, env);
       window.setTimeout(() => b.bus.disconnect(), 6500);
     },
     pulse() { if (ready()) synth.boom(now(), 0.32, { sub: 90, len: 0.8, bright: 2200 }); },
@@ -267,7 +312,7 @@ export function createAudio(settings) {
     refresh() {
       if (ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
       if (!settings.sound) { if (ctx) { quiet(0.1); drop(shot, 0.1); drop(aura, 0.1); shot = aura = null; window.setTimeout(() => { if (!settings.sound) ctx.suspend(); }, 300); } }
-      else if (!aura && VOICE[wantHum]) api.hum(wantHum);
+      else { api.prepare(); if (!aura && VOICE[wantHum]) api.hum(wantHum); }
     },
   };
   return api;

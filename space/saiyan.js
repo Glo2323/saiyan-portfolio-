@@ -317,7 +317,7 @@ export function createSaiyan(config, detail = 1) {
       head.rotation.set(cur.head * 0.5, s.look * 0.5, -s.bank * 0.2);
       body.position.y = 0.02 + w * 0.045 * idle;
       const act = (n) => (weights[n] || 0) / total;
-      face.update(dt, { focus: Math.min(1, s.focus + s.charge * 0.6), shout: Math.min(1, act('roar') * 0.9 + act('release') * 0.35), grit: act('charge') * 0.8 + act('gather') * 0.4, greet: s.greet || 0, browShown: formNow.hair.brow > 0.5, still: s.still });
+      face.update(dt, { focus: Math.min(1, s.focus + s.charge * 0.6), shout: Math.min(1, act('roar') * 0.9 + act('release') * 0.35), grit: act('charge') * 0.8 + act('gather') * 0.4, browShown: formNow.hair.brow > 0.5, still: s.still });
       preview = damp(preview, s.preview || 0, dt, 0.05);
       hair.uniforms.uClimb.value = preview;
       hair.uniforms.uAhead.value.copy(hairBase.ahead);

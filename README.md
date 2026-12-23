@@ -51,7 +51,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - Travel to any destination from the Scouter or Overview: target lock, charge, launch, cruise, and landing sequence.
 - After landing, the character stays anchored to the planet and inherits its orbital motion.
 - The Saiyan exists in both worlds: the detailed 2D SVG avatar in the fallback view and a jointed 3D rig in space, sharing the same skin tone, middle-parted two-strand twists, outfit, and form profiles. The outfit is Goku Black's: a dark grey wrap tunic over a black high-necked undershirt, a red sash, loose black trousers, white boots, one green Potara earring and a Time Ring. Its colours are in `outfit` in `CHARACTER_CONFIG` (`app.js`); in 3D the tunic's hem and the ends of the sash move with the legs, the flight and the aura. The twists (`space/hair.js`) are simulated: each one has weight and spring, so they swing when the character turns, stream in flight and bounce on the beat of the aura. Every form gives the same twists another shape and rhythm (`hair` in `space/forms.js`).
-- The face is modelled on Messi's own proportions, measured in face-widths from the point between the eyes (`space/face.js`): soft jaw, wide almond eyes, rounded nose, open smile. It blinks, looks around, frowns when power builds and shouts at the peak. The Scouter portrait in `index.html` uses the same measurements. The 3D view opens on the character's face, then the camera swings behind for the flight.
+- The face is modelled on Messi's own proportions, measured in face-widths from the point between the eyes (`space/face.js`): soft jaw, wide almond eyes, rounded nose, open smile. It blinks, looks around, frowns when power builds and shouts at the peak. The Scouter portrait in `index.html` uses the same measurements.
 - Seven transformable forms with distinct hair, aura, and eye colors:
 
   | Form | Name |
@@ -75,6 +75,7 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 
 ### Charge-up button
 - Hold the lightning button (touch or mouse), or **F**, and the aura builds for about three seconds up to **MAX**; let go and the energy bursts outward, as strong as what was gathered. The form never changes.
+- It plays the Saiyan recording (`assets/audio/saiyan.mp3`) in every form: its burst as the aura lights, its steady roar round and round while you hold, louder and higher as the energy climbs, and the burst again when you let go. `HELD` in `space/audio.js` names the file and the seconds that repeat. If the file is missing, the button uses the synthesised sound.
 - Hands-on, the character stops, braces and the camera comes round to the front. Keep flying, or stay on autopilot, and the aura builds on the move instead.
 - Charge first and transform while still holding: the energy already gathered shortens the build-up.
 - With the button focused, **Space** or **Enter** can be held too, and a plain click (voice or switch control) charges and releases by itself. Shake, flashes, camera and sound follow **Effects & sound**. The 2D map has a simple version.

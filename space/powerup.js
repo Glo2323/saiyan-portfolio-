@@ -185,9 +185,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
   const cam = { side: 1, off: false };
   // Charging by hand. level 0..1; after: seconds since it was let go; grip 0..1 how much the body holds the power-up pose.
   const hand = { on: false, level: 0, after: 9, grip: 0, shot: 0, turn: 0, framed: false, full: false, pulse: 0, echo: 0, out: 0, fx: chargeFx('base') };
-  // The opening shot: the visitor meets the character face to face, then the camera swings behind for the flight.
-  const hello = { on: false, k: 0, t: 0, until: 0, yaw: 0, fast: false, fx: { cam: { from: 0.62, to: 0.24, high: 0.03, dist: [2.7, 2.4, 2.4] } } };
-  const view = { az: 0, high: 0, up: 0.22 }; // where the staged camera is now, so one shot flows into the next
+  const view = { az: 0, high: 0 }; // where the staged camera is now, so one shot flows into the next
   const building = () => (p ? (p.changed ? null : p.fx) : hand.on ? hand.fx : null); // what is gathering energy now
   const poses = {};
   const v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion(), m = new T.Matrix4(), eye = new T.Vector3(), look = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
@@ -255,8 +253,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     const h = hand, fx = h.fx = chargeFx(fxNow.id);
     const near = place === interior && E.active > 0 && Math.hypot(flight.pos.x - E.origin.x, flight.pos.z - E.origin.z) < 5;
     Object.assign(h, { on: true, after: 0, pulse: 0.2, echo: 0, full: false });
-    if (hello.k > 0) { Object.assign(h, { turn: 1, framed: true, shot: hello.k }); cam.off = false; hello.on = false; hello.k = 0; }
-    else if (E.camW === 0) Object.assign(h, { turn: 0, framed: false });
+    if (E.camW === 0) Object.assign(h, { turn: 0, framed: false });
     E.tier = fx.tier; E.calm = fx.calm; E.implode = 0;
     E.near = nearness();
     setColors(...nowColors);
@@ -304,16 +301,6 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     // the camera comes round to the front only for a real charge, stays for the blast, then returns
     const shot = settings.cinema && steady && !p && !cam.off && (h.on || h.after < 0.5 + h.out * 0.9);
     h.shot = shot ? (h.on ? Math.max(h.shot, smooth(0.1, 0.55, h.level)) : h.shot) : damp(h.shot, 0, dt, 0.3);
-    if (hello.k > 0) meeting(dt, steady);
-  }
-  function meeting(dt, steady) {
-    const o = hello;
-    o.t += dt;
-    const touched = !steady || p || Math.abs(wrapAngle(flight.aimYaw - o.yaw)) > 0.02;
-    if (o.on && (touched || o.t > o.until)) { o.on = false; o.fast = touched; }
-    if (o.on) return;
-    o.k = Math.max(0, o.k - dt / (o.fast ? 0.7 : 1.9));
-    if (!settings.cinema) o.k = E.camW = 0; // a cut instead of a sweep when motion is reduced
   }
   const strayed = () => Math.hypot(flight.pos.x - E.origin.x, flight.pos.z - E.origin.z);
 
@@ -345,7 +332,6 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
       E.near = nearness();
       setColors(profile.aura.color, profile.aura.color2);
       if (interior) seedGround(fx.tier); else E.origin.copy(flight.pos);
-      p.open = cinema ? hello.k : 0; hello.on = false; hello.k = 0; // the opening shot flows straight into this one
       if (cinema) frameShot(p.fx.cam);
       if (fx.tier > 0) audio.charge(id, moment - p.t, { ground: E.near, tier: fx.tier }); else audio.powerDown();
       on('start', id);
@@ -367,11 +353,6 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
     settled(id, profile) { fxNow = { ...formFx(id), id }; nowColors = [profile.aura.color, profile.aura.color2]; if (!p) setColors(...nowColors); },
     // Shaders for everything above, made ready before the first transformation instead of during it.
     compile: () => { quad.material = passes.flat; return renderer.compileAsync(postScene, postCam); },
-    // Start on the character's face and stay there for `seconds`; calling it again while it lasts changes how long.
-    meet(seconds, first = false) {
-      if (first) Object.assign(hello, { on: true, k: 1, t: 0, yaw: flight.aimYaw });
-      if (hello.on) hello.until = hello.t + seconds;
-    },
     strain() { strained = true; },
     unstrain() { strained = false; },
 
@@ -453,7 +434,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
       const going = p && !p.changed, own = !p && hand.level > 0 ? hand : null;
       return {
         charge: E.charge * (0.5 + E.tier * 0.8), gather: going ? 0.45 * (1 - (E.rise || 0)) : own && own.on ? 0.4 * (1 - smooth(0.1, 0.6, own.level)) : 0, shape: going && p.t > p.fx.time.build * 0.4 ? p.fx : own && own.level > 0.03 ? own.fx : null,
-        swell: own ? own.level : 0, greet: hello.k, glance: hello.k > 0 ? view.az * 0.8 * smooth(0.5, 1, hello.k) : 0, // a smile and eye contact in the opening shot
+        swell: own ? own.level : 0,
         preview: going ? smooth(0.25, 1, E.charge) * (settings.flash ? 0.55 + 0.45 * Math.sin(shared.uTime.value * (13 + E.charge * 16)) : 0.6) : 0,
         arcs: Math.max(lightning, going ? p.fx.arcs * smooth(0.3, 0.9, E.charge) * 1.5 : 0, p && p.changed ? p.fx.arcs * 1.3 : 0, own ? smooth(0.55, 1, own.level) * own.fx.arcs : 0),
         tremble: going ? E.charge * p.fx.shake * settings.shake : own && own.on ? own.level * own.fx.shake * settings.shake * 0.7 : 0, density: rich() ? 1 : 0.5, gentle: !settings.flash,
@@ -462,24 +443,23 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
 
     /* After the chase camera has placed the camera: blend toward the cinematic shot. */
     shoot(dt) {
-      const want = p && p.cinema && !cam.off ? (p.changed ? 1 - smooth(p.moment + p.fx.time.reveal, p.total, p.t) : Math.max(p.open, smooth(0, Math.min(1.1, p.moment * 0.7), p.t))) : 0;
+      const want = p && p.cinema && !cam.off ? (p.changed ? 1 - smooth(p.moment + p.fx.time.reveal, p.total, p.t) : smooth(0, Math.min(1.1, p.moment * 0.7), p.t)) : 0;
       const own = !p && hand.shot > 0.002 ? hand : null;
-      const open = !p && !own && hello.k > 0 ? hello : null, before = E.camW;
-      if (own || open) cam.last = own || open;
-      E.camW = p ? want : own ? own.shot : open ? smooth(0, 1, open.k) : damp(E.camW, 0, dt, 0.25);
+      const before = E.camW;
+      if (own) cam.last = own;
+      E.camW = p ? want : own ? own.shot : damp(E.camW, 0, dt, 0.25);
       if (E.camW < 0.002) E.camW = 0;
       const k = settings.shake * (p && !p.cinema ? 0.6 : 1) * E.shake;
       if (E.camW > 0) {
         const fx = p ? p.fx : own ? own.fx : fxNow, c = (p || cam.last).fx.cam, t = p ? p.t : 1e3, mo = p ? p.moment : 0;
         if (p) cam.last = p;
-        const turn = open ? smooth(0, 7, open.t) : own ? (own.turn = damp(own.turn, own.on ? smooth(0, 1, own.level) : 1, dt, 0.3)) : smooth(0, mo, t), after = open ? 0 : own ? (own.on ? 0 : own.after) : t - mo;
+        const turn = own ? (own.turn = damp(own.turn, own.on ? smooth(0, 1, own.level) : 1, dt, 0.3)) : smooth(0, mo, t), after = own ? (own.on ? 0 : own.after) : t - mo;
         const ease = before > 0.02 ? 1 - Math.exp(-dt / 0.13) : 1, to = cam.side * (c.from + (c.to - c.from) * turn - 0.16 * smooth(0, 1.6, after));
         view.az += wrapAngle(to - view.az) * ease;
-        view.up += ((cam.last === hello ? 0.74 : 0.22) - view.up) * ease;
-        look.copy(flight.pos); look.y += api.lift + view.up;
+        look.copy(flight.pos); look.y += api.lift + 0.22;
         const az = flight.yaw + view.az;
         const wide = p && p.changed ? Math.exp(-after * 5.5) * (0.6 + fx.tier * 1.6) : own && !own.on ? Math.exp(-after * 4) * (0.4 + fx.tier) * own.out : 0; // the blast throws the camera back for a beat
-        const dist = (own || open ? c.dist[0] + (c.dist[1] - c.dist[0]) * turn : t < fx.time.build ? c.dist[0] + (c.dist[1] - c.dist[0]) * smooth(0, fx.time.build, t) : t < mo ? c.dist[1] + Math.sin(turn * 3.14) * 0.3 + fx.tier * 0.9 * smooth(fx.time.build, mo, t) : c.dist[2] + 0.35 * smooth(0, 1.6, after)) + wide;
+        const dist = (own ? c.dist[0] + (c.dist[1] - c.dist[0]) * turn : t < fx.time.build ? c.dist[0] + (c.dist[1] - c.dist[0]) * smooth(0, fx.time.build, t) : t < mo ? c.dist[1] + Math.sin(turn * 3.14) * 0.3 + fx.tier * 0.9 * smooth(fx.time.build, mo, t) : c.dist[2] + 0.35 * smooth(0, 1.6, after)) + wide;
         view.high += (c.high + 0.12 * smooth(0, 0.8, after) - view.high) * ease;
         const high = view.high;
         // chase camera in polar form around the character, so blending swings around instead of cutting through
@@ -495,7 +475,7 @@ export function createPowerup({ renderer, camera, flight, saiyan, solar, quality
         m.lookAt(camera.position, look, UP);
         q.setFromRotationMatrix(m);
         camera.quaternion.slerp(q, smooth(0, 0.55, b));
-        const push = p && p.changed ? -7 * Math.exp(-after * 2.2) : open ? -45 : -6 * turn;
+        const push = p && p.changed ? -7 * Math.exp(-after * 2.2) : -6 * turn;
         camera.fov += (50 + push * 0.4 - camera.fov) * b;
         camera.updateProjectionMatrix();
       } else E.dist = camera.position.distanceTo(flight.pos);

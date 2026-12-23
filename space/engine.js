@@ -6,11 +6,13 @@ import { createSaiyan } from './saiyan.js';
 import { createTrail, createSparks, createSpeedDust, createVeil } from './effects.js';
 import { createFlight, createChaseCamera, SPACE_TUNING, INTERIOR_TUNING, damp, clamp, wrapAngle } from './flight.js';
 import { interiorTheme } from './interiors.js';
-import { createInnovationPrime } from './innovation-prime.js';
-import { createThemedWorld, buildStep } from './themed-world.js';
+import { createInnovationPrime, releasePrime } from './innovation-prime.js';
+import { createThemedWorld, buildStep, releaseWorld } from './themed-world.js';
 import { createPowerup } from './powerup.js';
 import { createAudio } from './audio.js';
 import { patchScene } from './surge.js';
+import { getMaterials } from './round-world.js';
+import { uploadScene, freeScene } from './upload.js';
 
 const ENTER_AT = 1.16;      // planet radii: atmosphere entry, always
 const DIVE_FROM = 1.42;     // planet radii: entry when heading in fast
@@ -20,12 +22,11 @@ const WARP = 1150;         // autopilot between planets
 const TOUR_MAX = 420;      // autopilot between places on a planet: always gentler than the flight between planets
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export function createSpace({ canvas, locations, characterConfig, getStations, still, on, settings }) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const quality = coarse || Math.min(window.innerWidth, window.innerHeight) < 600 ? 0.7 : 1;
-  const maxRatio = Math.min(window.devicePixelRatio || 1, quality > 0.8 ? 2 : 1.5);
-  let ratio = maxRatio, slow = 0, fast = 0;
+export function createSpace({ canvas, locations, characterConfig, getStations, still, on, settings, quality = 1 }) {
+  const lite = quality < 0.8; // phones and tablets, see device.js
+  const renderer = new T.WebGLRenderer({ canvas, antialias: quality > 0.6, powerPreference: 'high-performance' });
+  let maxRatio = Math.min(window.devicePixelRatio || 1, quality > 0.8 ? 2 : quality > 0.6 ? 1.5 : 1.1);
+  let ratio = maxRatio;
   renderer.shadowMap.enabled = quality > 0.8;
   renderer.shadowMap.type = T.PCFShadowMap;
 
@@ -66,7 +67,53 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   function mount(scene) { scene.add(saiyan.root, trail.mesh, sparks.mesh, dust.mesh, power.group); }
   mount(solar.scene);
 
+  // ---- planets on phones -------------------------------------------------------------------
+  // Six finished planets need far more memory than a phone's browser allows, so there is one at a time: it is built and
+  // uploaded in small steps while you approach, and the one before it is freed first.
+  const keep = (x) => getMaterials().owns(x) || solar.planets.some((p) => Object.values(p.uniforms).some((u) => u.value === x));
+  let loading = null;
+  function drop(id) {
+    const it = interiors.get(id);
+    if (it) { freeScene(it.scene, keep, it.textures); interiors.delete(id); }
+    if (solar.byId(id).world) releasePrime(); else releaseWorld(id);
+  }
+  function request(id) {
+    if (interiors.has(id) || (loading && loading.id === id)) return;
+    if (loading) { const old = loading; loading = null; old.run.return(); drop(old.id); }
+    for (const [other, it] of interiors) if (it !== S.interior) drop(other);
+    loading = { id, run: load(id) };
+  }
+  function* load(id) {
+    const p = solar.byId(id), stations = () => getStations(id);
+    while (p.world ? p.world.buildStep() : buildStep(id, stations, quality, 4)) yield;
+    yield;
+    const it = (p.world ? createInnovationPrime : createThemedWorld)(id, stations(), quality, p.uniforms);
+    let ready = false, compiled = Promise.resolve();
+    const done = () => { ready = true; };
+    try {
+      patchScene(it.scene);
+      yield true;
+      // the character and the transformation effects too, under this planet's light
+      const waits = [], seen = new Set(), todo = [];
+      for (const root of [it.scene, saiyan.root, power.group]) root.traverse((o) => { if (o.material && !seen.has(o.material)) { seen.add(o.material); todo.push(o); } });
+      for (const o of todo) { waits.push(renderer.compileAsync(o, camera, it.scene)); compiled = Promise.all(waits).then(done, done); ready = false; yield true; } // one a frame
+      while (!ready) yield true;
+      yield* uploadScene(renderer, it.scene, camera, keep);
+      interiors.set(id, it);
+    } finally { if (interiors.get(id) !== it) compiled.then(() => freeScene(it.scene, keep, it.textures)); } // the visitor turned elsewhere
+  }
+  function pump(budget) {
+    const until = performance.now() + budget;
+    // a step that answers true wants the next one to wait for the next frame
+    do { const step = loading.run.next(); if (step.done) { loading = null; return; } if (step.value) return; } while (performance.now() < until);
+  }
+  // Get every shader outside the planets ready early, so the first move or transformation does not stall on one.
+  function warmUp() {
+    for (const ready of [renderer.compileAsync(solar.scene, camera), renderer.compileAsync(veil.scene, veil.camera), power.compile()]) ready.catch(() => {});
+  }
+
   function prepare(id) {
+    if (lite) { request(id); return interiors.get(id); }
     if (!interiors.has(id)) {
       const p = solar.byId(id), make = p.world ? createInnovationPrime : createThemedWorld;
       const it = make(id, getStations(id), quality, p.uniforms);
@@ -142,6 +189,15 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     flight.speed = 56;
     flight.lift = 0;
     chase.zoom = clamp(chase.zoom, 0.7, 1.8);
+    if (S.resume) {
+      it.world.quaternion.copy(S.resume.turned);
+      flight.pos.copy(S.resume.pos);
+      chase.reframe(flight, S.resume.yaw, -0.1);
+      flight.speed = S.arriving = 0;
+      S.resume = null;
+      trail.reset(flight.pos);
+      return;
+    }
     trail.reset(flight.pos);
     on.entered(S.planet.id);
   }
@@ -367,7 +423,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     S.near = d < APPROACH_AT ? near : null;
     S.nearRadii = d;
     if (S.blocked && solar.byId(S.blocked).pos.distanceTo(flight.pos) > solar.byId(S.blocked).radius * 1.6) S.blocked = null;
-    if (S.near && !S.blocked) prepare(near.id);
+    if (S.near && !S.blocked && !(lite && S.auto)) prepare(near.id);
     const wanted = !S.auto || S.auto.id === near.id;
     const diving = d < DIVE_FROM && closing > 0.6 && (d - DIVE_TO) * near.radius < flight.speed * 0.8;
     if (d < ENTER_AT || (diving && wanted && S.blocked !== near.id)) {
@@ -431,7 +487,7 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       const at = D.from - (w * w * u * a + 3 * w * u * u * (gap - b / 3) + u * u * u * gap);
       flight.pos.sub(p.pos).setLength(Math.max(at, D.to)).add(p.pos);
       S.veil = Math.max(S.veil, smooth(0, 0.8, u));
-      if (u >= 1) enterInterior();
+      if (u >= 1) { if (lite && !prepare(p.id)) S.veil = 1; else enterInterior(); } // still building: stay in the clouds
     } else {
       const end = quick ? 0.45 : 1.15;
       flight.aimPitch = damp(flight.aimPitch, 1.05, dt, 0.35);
@@ -458,13 +514,15 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
   }
 
   const api = {
-    renderer, power, audio, state: S, flight, solar, chase, camera,
+    lite, renderer, power, audio, state: S, flight, solar, chase, camera,
     get insideId() { return S.phase === 'inside' || S.phase === 'exiting' ? S.planet.id : null; },
     get busy() { return S.phase === 'entering' || S.phase === 'exiting'; },
 
     resize() {
       const r = canvas.parentElement.getBoundingClientRect();
-      S.w = Math.max(1, Math.round(r.width)); S.h = Math.max(1, Math.round(r.height));
+      const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      if (w === S.w && h === S.h && renderer.getPixelRatio() === ratio) return; // phones report a resize for every scroll bar
+      S.w = w; S.h = h;
       renderer.setPixelRatio(ratio);
       renderer.setSize(S.w, S.h, false);
       camera.aspect = S.w / S.h;
@@ -476,6 +534,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
 
     start(id) {
       solar.track(); placeNear(id, 2.55, true);
+      warmUp();
+      if (lite) return; // planets are built one by one on approach
       // Build the worlds in small steps, the largest first, while the visitor settles in, so flying there never hitches.
       const idle = window.requestIdleCallback || ((fn) => window.setTimeout(fn, 60));
       const p = solar.planets.find((q) => q.world), rest = solar.planets.filter((q) => !q.world);
@@ -553,7 +613,35 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       return best ? { planet: best.id } : null;
     },
 
+    // The browser took the graphics context away and has now given it back: paint and build again, and stay where we are.
+    recover() {
+      if (S.tour) cancelTour();
+      power.settleNow();
+      solar.repaint();
+      warmUp();
+      if (!lite) return; // computers keep a copy of everything, so the rest returns by itself
+      ratio = maxRatio = Math.max(0.6, ratio * 0.8);
+      if (S.phase === 'exiting') returnToSpace();
+      const it = S.interior, p = S.planet;
+      if (it) {
+        // wait in the clouds while the planet is rebuilt, then carry on from the same spot
+        S.resume = { turned: it.world.quaternion.clone(), pos: flight.pos.clone(), yaw: flight.yaw };
+        mount(solar.scene);
+        power.enter(null);
+        S.interior = S.board = null;
+        S.phase = 'entering';
+        S.t = S.veil = 1;
+        S.dive = { from: p.radius * DIVE_TO, to: p.radius * DIVE_TO, time: 0.01, v0: 0, v1: 0, byAuto: true };
+        flight.pos.copy(p.pos).addScaledVector(outward(p, v3), p.radius * DIVE_TO);
+        setVeilColors(p.look.atmosphere, interiorTheme(p.id).horizon);
+      }
+      if (loading) { const old = loading; loading = null; old.run.return(); drop(old.id); }
+      for (const id of [...interiors.keys()]) drop(id);
+      api.resize();
+    },
+
     update(rawDt, input, avatar) {
+      if (loading) pump(S.phase === 'entering' && S.veil > 0.95 ? 22 : 5);
       const real = Math.min(rawDt, 0.1);
       power.advance(real, input);
       const dt = real * power.slow; // a beat of slow motion as the form changes
@@ -664,7 +752,8 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
       }
 
       renderer.autoClear = true;
-      renderer.render(scene, camera);
+      if (!lite || veilNow < 0.999) renderer.render(scene, camera); // nothing shows through full cloud
+      else renderer.clear();
       power.screen(S.w / S.h, S.ov > 0);
       if (veilNow > 0.004) {
         const u = veil.uniforms;
@@ -680,12 +769,27 @@ export function createSpace({ canvas, locations, characterConfig, getStations, s
     },
   };
 
-  // Drop resolution when frames run long, and recover when there is headroom.
+  // Drop resolution when frames run long, and recover when there is headroom. Judged over windows of a second or so.
+  // Some phones hold every page at 30 frames a second to save power; drawing less does not help there, so when two cuts
+  // in a row bring nothing, give the sharpness back and leave it alone.
+  const pace = { sum: 0, n: 0, calm: 0, raises: 0, trial: null, capped: 0 };
   function adapt(dt) {
-    if (dt > 0.2 || document.hidden) return;
-    if (dt > 0.024) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
-    if (slow > 1.2 && ratio > 0.6) { ratio = Math.max(0.6, ratio * 0.8); power.strain(); slow = 0; api.resize(); }
-    else if (fast > 12 && ratio < maxRatio) { ratio = Math.min(maxRatio, ratio * 1.15); fast = 0; api.resize(); }
+    if (dt > 0.2 || document.hidden || loading) return;
+    pace.sum += dt; pace.n++;
+    if (pace.sum < 1.2) return;
+    const mean = pace.sum / pace.n, t = pace.trial;
+    pace.sum = pace.n = 0;
+    const set = (v) => { ratio = v; api.resize(); };
+    if (t && mean > t.before * 0.93) {
+      if (++t.wasted >= 2) { pace.trial = null; pace.capped = mean; set(t.from); return; }
+    } else pace.trial = null;
+    if (mean < 0.024) pace.capped = 0;
+    if (mean > 0.024) {
+      pace.calm = 0;
+      if (pace.capped && mean < pace.capped * 1.25) return;
+      pace.capped = 0;
+      if (ratio > 0.6) { pace.trial = { from: ratio, wasted: 0, ...pace.trial, before: mean }; set(Math.max(0.6, ratio * 0.8)); power.strain(); }
+    } else if ((pace.calm += 1.2) > 12 && ratio < maxRatio && pace.raises < 3) { pace.raises++; pace.calm = 0; set(Math.min(maxRatio, ratio * 1.15)); }
   }
   api.resize();
   return api;

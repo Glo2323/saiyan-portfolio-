@@ -63,7 +63,7 @@ export function makeAtmosphere(scene, th, quality) {
 }
 
 // A holographic display on a landing pad. turn() keeps it facing the visitor and lights it up when near.
-export function makeBoard(st, th, index, color = th.accent) {
+export function makeBoard(st, th, index, color = th.accent, quality = 1) {
   const group = new T.Group(), glow = (opacity) => new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide, fog: opacity >= 1 });
   const pad = new T.Mesh(new T.CylinderGeometry(5.4, 6.4, 1.2, 24), new T.MeshLambertMaterial({ color: '#1b2740', flatShading: true }));
   pad.position.y = 0.6;
@@ -76,7 +76,7 @@ export function makeBoard(st, th, index, color = th.accent) {
   const face = new T.Group();
   face.position.y = 16.5;
   const w = 27, h = w * 0.62;
-  const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: drawBoard(st, color), transparent: true, fog: false }));
+  const panel = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: drawBoard(st, color, quality > 0.8 ? 1 : 0.75), transparent: true, fog: false }));
   const back = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: '#0b1730', transparent: true, opacity: 0.85 }));
   back.rotation.y = Math.PI;
   back.position.z = -0.05;
@@ -102,10 +102,11 @@ export function makeBoard(st, th, index, color = th.accent) {
 
 function vec(c) { const n = parseInt(c.slice(1), 16); return new T.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); }
 
-function drawBoard(st, color) {
+function drawBoard(st, color, scale) {
   const W = 1024, H = 635, c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  c.width = Math.round(W * scale); c.height = Math.round(H * scale);
   const g = c.getContext('2d');
+  g.scale(c.width / W, c.height / H);
   g.fillStyle = 'rgba(6,14,32,.9)';
   g.fillRect(0, 0, W, H);
   g.fillStyle = color;

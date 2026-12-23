@@ -21,7 +21,7 @@ const W = REGION, tau = Math.PI * 2;
 function paintMap(def, quality) {
   const land = def.land.map((p, i) => coast(p, def.rough ?? 14, i + 1, false));
   const parks = (g) => { for (const [x, z, r] of def.parks || []) { g.beginPath(); g.arc(x, z, r, 0, tau); g.fill(); } };
-  const colour = canvas(quality > 0.8 ? 2048 : 1024, (g) => {
+  const colour = canvas(quality > 0.8 ? 2048 : quality > 0.6 ? 1024 : 768, (g) => {
     g.lineJoin = 'round';
     def.paint(g, { land, W, inside: (p, fn) => inside(g, p, fn), outline: (p) => path(g, p), hash });
     g.globalCompositeOperation = 'destination-in';
@@ -134,12 +134,13 @@ function* network(def, lines, map) {
   return { geometry: b.merge(), colliders };
 }
 
-// Vehicles that run along the roads at a steady pace, drawn as one mesh per material.
+// Vehicles that run along the roads at a steady pace, drawn as one mesh per material. The shapes belong to the world's
+// description and are needed again on the next visit, so each world draws its own copy.
 function createMovers(list, lines, quality) {
   const M = getMaterials(), group = new T.Group(), f = newFrame(), m = new T.Matrix4(), z = new T.Vector3(), x = new T.Vector3(), p = new T.Vector3();
   const sets = list.map((o) => {
     const l = lines.find((q) => q.name === o.road), count = Math.max(2, Math.round(o.count * (quality > 0.8 ? 1 : 0.6)));
-    const parts = Object.entries(o.shape).map(([kind, geo]) => { const i = new T.InstancedMesh(geo, M[kind], count); i.frustumCulled = false; i.castShadow = kind === 'solid' && quality > 0.8; group.add(i); return i; });
+    const parts = Object.entries(o.shape).map(([kind, geo]) => { const i = new T.InstancedMesh(geo.clone(), M[kind], count); i.frustumCulled = false; i.castShadow = kind === 'solid' && quality > 0.8; group.add(i); return i; });
     return { ...o, l, count, parts };
   });
   return {
@@ -183,6 +184,7 @@ function* construct(id, stations, quality) {
   return { def, map, sites, lines, built, roads, town };
 }
 const jobs = new Map();
+export const releaseWorld = (id) => jobs.delete(id); // the next visit builds it again
 // Run a planet's building work for a few milliseconds. Returns false once it is ready.
 export function buildStep(id, stations, quality, budget = 8) {
   let job = jobs.get(id);
@@ -205,7 +207,7 @@ export function createThemedWorld(id, stations, quality, planetUniforms) {
     fill({ world, animate, shadows }) {
       for (const b of built) {
         meshes(world, b.geometry, id, { shadows });
-        if (b.plot.streets) world.add(siteGround(b.site, b.plot.streets));
+        if (b.plot.streets) world.add(siteGround(b.site, b.plot.streets, quality));
         if (b.live) b.live((o) => world.add(o), animate);
       }
       meshes(world, roads.geometry, id, { shadows });

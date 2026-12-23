@@ -77,7 +77,13 @@ Instead of a static page, the portfolio is an explorable **3D solar system**. Ea
 - Responsive layout; the Scouter, info panel, and transform panel adapt to mobile.
 - Accessibility: semantic landmarks, ARIA labels, focus handling, dialog focus trap, and `prefers-reduced-motion` support (orbit motion freezes, animations shorten).
 - All external links open in a new tab with `rel="noopener noreferrer"`.
-- Automatic fallback: if WebGL is unavailable or the context is lost, the site continues in the 2D world view (`?view=2d`).
+- Automatic fallback: if WebGL is unavailable, the site continues in the 2D world view (`?view=2d`). If the browser takes the 3D view away for a moment, it is rebuilt and you carry on from the same spot.
+
+### Phones and tablets
+- Same planets, scenery, forms and controls as on a computer, with lighter textures and no shadow maps (`space/device.js` picks the quality).
+- Phone browsers close pages that use too much memory, so only one planet is held at a time. It is built and uploaded in small steps while you approach, and the last one is freed (`space/engine.js`, `space/upload.js`). If you arrive first, you stay in the clouds until it is ready.
+- Anything a planet draws must therefore be its own copy: clone a shape that lives outside the planet's build function before putting it in a mesh.
+- If the browser still runs out of memory, the next load uses less; after a second crash the 2D view opens with a link back to 3D.
 
 ---
 
@@ -152,6 +158,8 @@ saiyan-portfolio/
 ├── space/                  # 3D space experience (ES modules)
 │   ├── index.js            # Public exports
 │   ├── engine.js           # Renderer, scenes, planet entry/exit, overview camera
+│   ├── device.js           # Quality per device, and what to do after a crash
+│   ├── upload.js           # Hands a planet to the graphics chip in steps, and frees it
 │   ├── solar-system.js     # Sun, planets, orbits, sky
 │   ├── flight.js           # Flight model and chase camera
 │   ├── controls.js         # Keyboard, mouse, and touch input
@@ -212,6 +220,7 @@ then open <http://127.0.0.1:8765/index.html>.
 | URL | Behavior |
 | --- | --- |
 | `?view=2d` | Force the 2D world view (no WebGL) |
+| `?view=3d` | Try the 3D view again after a phone fell back to 2D |
 | `?brief=1` | Force the welcome brief |
 | `?brief=0` | Skip the welcome brief |
 | `?brief=reset` | Clear the "seen" flag and show it again |
